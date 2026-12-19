@@ -143,12 +143,41 @@ Cada fachada es una sección del portfolio. El gato es el indicador de progreso.
   del arranque, antes de ajustar la escena. Esta medición no sustituye la
   prueba de fluidez en un teléfono real.
 
+### Espera gráfica en Windows
+
+Sobre el mismo build de `ed15358`, se midió `/en` tres veces por entorno con
+Lighthouse 13.8 móvil, sin extensiones y en procesos nuevos. Se usó una GPU
+Intel UHD con Direct3D 11. La última columna muestra la mediana de la tarea
+más larga del hilo de renderizado que consumió menos del 1 % de su duración
+en CPU. Es un indicador de espera en la traza real. El TBT es el bloqueo
+simulado por Lighthouse y no se puede sumar a esa espera.
+
+| Entorno                                  | Puntajes   | Mediana | TBT mediano |    Espera mediana |
+| ---------------------------------------- | ---------- | ------: | ----------: | ----------------: |
+| Chromium 159.0.8154.6 de Playwright      | 72, 71, 72 |      72 |     2031 ms |            350 ms |
+| Mismo Chromium con rasterización por CPU | 85, 83, 87 |      85 |      577 ms |             17 ms |
+| Chromium 160.0.8195.19                   | 76, 86, 76 |      76 |     1138 ms |            236 ms |
+| Chrome instalado 159.0.8154.59           | 95, 90, 91 |      91 |      388 ms | Sin coincidencias |
+
+En Chromium 159, la espera coincidió con pausas del compositor. Una página
+HTML mínima obtuvo 100 en las tres corridas. Sin Lighthouse, en tres procesos
+de Chromium con emulación móvil y caché HTTP desactivada, la primera carga
+del portfolio registró 42, 41 y 46 ms de espera. Las dos cargas siguientes
+en cada proceso no repitieron esa espera. Este control usa otra configuración
+de arranque y no equivale a una corrida de Lighthouse.
+
+La rasterización influye en el resultado local. No se pudo aislar un fallo
+concreto del controlador ni atribuirlo a un elemento de la escena.
+Para diagnosticarlo, repetir el comando de la guía con `CHROME_PATH` apuntando
+al ejecutable de Chromium que devuelve `node -p "require('playwright').chromium.executablePath()"`.
+Usar `--save-assets` y un `--output-path` distinto por corrida. Repetir
+agregando `--disable-gpu-rasterization` dentro de `--chrome-flags` únicamente
+como control. Mantener las opciones normales en CI y en la medición de referencia.
+
 ### Fase final de revisión
 
-- [ ] Retomar la espera gráfica de Chromium de Playwright en Windows. Comparar
-      trazas del hilo principal, el compositor y la GPU con Chrome instalado en
-      el mismo equipo, manteniendo el build y la versión de Lighthouse. Registrar
-      tres corridas por entorno y distinguir CPU de tiempo de espera.
+- [x] Comparar las esperas de Chromium y Chrome instalado en Windows y registrar
+      el efecto de la rasterización sin cambiar la escena.
 - [ ] En Chrome de un iPhone físico, recorrer el callejón antes y después de
       abrir y cerrar cada diálogo. Confirmar que no quedan contornos en el HUD.
       Repetir con teclado y lector de pantalla para comprobar el retorno del foco.
