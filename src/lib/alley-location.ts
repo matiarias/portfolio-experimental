@@ -1,4 +1,5 @@
-import { projectById, stops, type StopId } from "@/content/scene";
+import type { Dictionary } from "@/content/portfolio";
+import { stops, type StopId } from "@/content/scene";
 
 export type PanelHash = "#about/details" | "#contact/details" | `#experience/${string}`;
 
@@ -13,10 +14,13 @@ export function projectHash(id: string): `#experience/${string}` {
   return `#experience/${id}`;
 }
 
-export function panelFromLocation(hash: string): PanelHash | null {
+export function panelFromLocation(hash: string, experience: Dictionary["experience"]): PanelHash | null {
   if (hash === "#about/details" || hash === "#contact/details" || hash === "#experience/details") return hash;
   const prefix = "#experience/";
   if (!hash.startsWith(prefix)) return null;
-  const project = projectById("en", hash.slice(prefix.length));
-  return project ? projectHash(project.id) : null;
+  // Use the localized content already supplied by the server. Only canonical IDs are valid.
+  const id = hash.slice(prefix.length);
+  const match = /^(0|[1-9]\d*)-(0|[1-9]\d*)$/.exec(id);
+  if (!match) return null;
+  return experience[Number(match[1])]?.highlights[Number(match[2])] ? projectHash(id) : null;
 }

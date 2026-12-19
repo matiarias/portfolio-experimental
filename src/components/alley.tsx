@@ -35,7 +35,7 @@ export default function Alley({
   // La URL conserva la parada navegable; el HUD sigue la fachada en escena.
   const hash = useHash();
   const activeStop = stopFromHash(hash) ?? "entrance";
-  const panelHash = panelFromLocation(hash);
+  const panelHash = panelFromLocation(hash, copy.experience);
   const suffix = panelHash ?? (activeStop === "entrance" ? "" : `#${activeStop}`);
   const panelTone = panelHash?.startsWith("#experience/")
     ? "experience"
@@ -90,7 +90,7 @@ export default function Alley({
           if (moveFocus) document.querySelector<HTMLElement>(".reading-name")?.focus({ preventScroll: true });
           return;
         }
-        const detail = panelFromLocation(window.location.hash);
+        const detail = panelFromLocation(window.location.hash, copy.experience);
         const detailId = detail && stopFromHash(detail) === stop ? detail.slice(1) : undefined;
         const target = detailId ?? (moveFocus ? `${stop}/details` : stop);
         const element = document.getElementById(target);
@@ -106,7 +106,7 @@ export default function Alley({
       const progress = stop === "entrance" ? 0 : progressForStop(stop);
       window.scrollTo({ top: top + progress * travel, behavior: "auto" });
     },
-    [reading],
+    [reading, copy.experience],
   );
 
   const writeHash = useCallback((stop: StopId, mode: "push" | "replace") => {
@@ -132,10 +132,10 @@ export default function Alley({
 
   const handleStopChange = useCallback(
     (stop: StopId) => {
-      if (panelFromLocation(window.location.hash)) return;
+      if (panelFromLocation(window.location.hash, copy.experience)) return;
       writeHash(stop, "replace");
     },
-    [writeHash],
+    [writeHash, copy.experience],
   );
 
   const handleFacadeChange = useCallback((next: StopId | null) => {
