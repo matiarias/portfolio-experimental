@@ -13,7 +13,11 @@
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "prepare": "node scripts/prepare-hooks.mjs",
+    "skills:install": "skills install --frozen-lockfile --agent codex",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
   },
   "dependencies": {
     "@gsap/react": "^2.1.2",
@@ -36,9 +40,16 @@
     "@vitejs/plugin-react": "^5",
     "eslint": "^9",
     "eslint-config-next": "16.4.6",
+    "husky": "9.1.7",
     "jsdom": "^27",
+    "lint-staged": "17.7.0",
+    "prettier": "3.10.3",
+    "skills": "1.11.0",
     "tailwindcss": "^4.3.3",
     "typescript": "^5.9",
     "vitest": "^4"
+  },
+  "lint-staged": {
+    "*": "prettier --write --ignore-unknown"
   }
 }
