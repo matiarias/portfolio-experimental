@@ -1,5 +1,10 @@
 # Instrucciones del proyecto
 
+- Creá cada rama de trabajo con el tipo primero. Usá `feat/`, `fix/`, `refactor/`, `chore/`, `docs/`, `test/` o `ci/`. Preferí `fix/mobile-focus`. El agente puede ir después del tipo, como en `fix/claude/mobile-focus`. Conservá `main` como base. Husky valida creación, commit y destino del push. Limitá el formateo a los archivos preparados.
+- Mantené [README.md](README.md) y [README.en.md](README.en.md) sincronizados. Restaurá las skills con `npm run skills:install`. Usá UI Taste para revisar la interfaz. Presentá cada ajuste estético con su beneficio y esperá aprobación individual antes de aplicarlo.
+- Probá toque, cierre y scroll en las tres fachadas. Al abrir por toque, enfocá el título sin transferir foco al HUD al salir. Con teclado, conservá Cerrar, Escape y el retorno al disparador. Un logro enlazado tiene prioridad.
+- Regenerá ambas tarjetas con `node scripts/capture-social.mjs` y verificá el idioma, los textos alternativos y las dimensiones en Open Graph y X.
+
 ## Stack y arranque
 
 - Usá Next.js App Router, React, TypeScript estricto, Tailwind CSS v4, GSAP, Node.js 24 y npm. Consultá [package.json](package.json), [package-lock.json](package-lock.json) y [.nvmrc](.nvmrc) para las versiones.
@@ -31,7 +36,7 @@
 - Usá el cruce de fachada para sincronizar el HUD con `data-lit-facade`, que controla el neón y los reflejos. En los huecos el HUD conserva la última fachada; en lectura o con diálogo abierto sigue el hash. No uses `data-active-stop` para encender los reflejos.
 - En pestañas ocultas, pausá la lluvia y quitá solo el callback del ticker de la escena, no el ticker global de GSAP. Al reanudar, sincronizá con el scroll real sin simular un paseo.
 - Animá solo `transform` y `opacity`. No uses `filter: blur()` sobre superficies grandes: el glow se pre-hornea o se resuelve con gradientes.
-- Acotá en tiempo real las animaciones cortas de UI, como la entrada de un diálogo: el *lag smoothing* de GSAP estira esos tweens cuando el hilo principal se frena.
+- Acotá en tiempo real las animaciones cortas de UI, como la entrada de un diálogo: el _lag smoothing_ de GSAP estira esos tweens cuando el hilo principal se frena.
 - La lógica de layout y progreso en `src/lib` debe ser pura y testeable, sin acceso al DOM dentro de la función.
 
 ## Escena y accesibilidad
@@ -63,7 +68,7 @@
 ## Commits, PRs y despliegue
 
 - Estado del trabajo: Fases 5 y 6 integradas a `main` mediante el PR #1 (`610e8af`, CI aprobado). Usá [design.md](design.md) como registro de la revisión final y su [guía de revisión manual](design.md#revisión-manual-antes-de-vercel) para repetirla. La emulación no valida los dispositivos físicos ni los lectores de pantalla. Nunca hagas merge a `main` sin un pedido explícito del usuario.
-- Para cerrar la meta de rendimiento móvil, compará la mediana de tres corridas de Lighthouse sobre el build de producción; no tomes el mejor puntaje como resultado. La última mediana de `/en` fue 82 (meta: 85).
+- Para medir el rendimiento móvil, compará la mediana de tres corridas de Lighthouse sobre el build de producción con el mismo ejecutable de navegador, versión y configuración. Registrá TBT y LCP junto al puntaje. Con Lighthouse 13.8 en Chrome instalado, las medianas fueron 94 en `/en` y 85 en `/es` (meta 85). En Chromium de Playwright, `/en` dio 69. Conservá las series separadas según [el diagnóstico](design.md#diagnóstico-del-arranque-móvil).
 - Cuando el usuario pida explícitamente hacer commit y push, delegá ambas operaciones a `git-publisher`, definido en [`.codex/agents/git-publisher.toml`](.codex/agents/git-publisher.toml). Pasale los archivos autorizados, el destino conocido y las verificaciones hechas. Esperá su resultado y comunicá el hash, la rama y el resultado del push.
 - Si la herramienta de delegación solo permite elegir modelo y esfuerzo, usá los valores `model` y `model_reasoning_effort` del TOML e incluí sus instrucciones en el encargo.
 - Escribí mensajes de commit breves, en inglés y en imperativo.

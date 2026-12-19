@@ -7,6 +7,56 @@ El material del autocine se conserva por ahora. El callejón no monta `SceneBack
 ni usa el loop de esa maqueta. Si se limpia el directorio público, hacelo por
 separado y revisá los enlaces a los recursos archivados antes de moverlos.
 
+## Revisión de calidad del 19 de diciembre de 2026
+
+La revisión de UI Taste conserva la composición. Se comparó la portada de
+`/es` antes y después en Chromium a 390 × 844 y 1440 × 844. No se detectaron
+cambios de disposición. La lluvia y Paris siguen animadas. El selector
+de idioma incluye EN y ES en su nombre accesible para coincidir con lo visible.
+
+| Área        | Evidencia local                                                                                       | Qué falta comprobar                                        |
+| ----------- | ----------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| Foco        | Toque, cierre y scroll en las tres fachadas, teclado y enlaces a logros en Chromium, Firefox y WebKit | Chrome en iPhone físico y lector de pantalla               |
+| SEO         | Canónicas, alternates, JSON-LD, robots, sitemap y dos PNG de 1200 × 630                               | Cachés de redes e indexación tras un despliegue autorizado |
+| Sonido      | Controles y reproducción nativa con una muestra local de silencio                                     | Derechos de redistribución y reproducción de la pista real |
+| Rendimiento | Se compararon trazas de Chrome y Chromium en Windows sobre `next start`                               | Confirmar la respuesta al scroll en un teléfono físico     |
+
+La primera serie con Chromium de Playwright dio 69, 71 y 71 en inglés.
+La mediana del tiempo total de bloqueo (TBT) fue 2317 ms. Accesibilidad,
+buenas prácticas y SEO dieron 100 en las tres mediciones.
+
+### Diagnóstico del arranque móvil
+
+Se repitió la medición sobre builds de producción locales en Windows con
+Lighthouse 13.8, perfil móvil y las categorías de rendimiento y accesibilidad.
+Cada fila representa tres navegaciones independientes. Los tiempos son medianas.
+
+| Navegador y ruta           | Código             | Puntos     | Mediana |     TBT |    LCP |
+| -------------------------- | ------------------ | ---------- | ------: | ------: | -----: |
+| Chromium de Playwright, EN | `main` (`c32906e`) | 68, 69, 70 |      69 | 2857 ms | 977 ms |
+| Chromium de Playwright, EN | Antes de optimizar | 69, 70, 69 |      69 | 3070 ms | 994 ms |
+| Chromium de Playwright, EN | Optimizado         | 69, 71, 69 |      69 | 3047 ms | 994 ms |
+| Chrome instalado, EN       | Antes de optimizar | 89, 83, 92 |      89 |  441 ms | 934 ms |
+| Chrome instalado, EN       | Optimizado         | 89, 94, 95 |      94 |  294 ms | 956 ms |
+| Chrome instalado, ES       | Optimizado         | 91, 80, 85 |      85 |  594 ms | 938 ms |
+
+En la primera traza de Chromium de la rama, una tarea del hilo principal
+duró 640 ms de reloj y consumió 0,16 ms de CPU. Coincidió con actividad del
+compositor y de la GPU. Lighthouse simuló una tarea de unos 2560 ms. En la
+traza equivalente de Chrome no apareció esa pausa. La causa exacta de la espera
+queda abierta. Con Lighthouse 13.6 y Chrome, el mismo código previo a la
+optimización dio 89, 90 y 89. El descenso histórico de 82 a 71 no se
+reprodujo como regresión entre ramas.
+
+El ticker de GSAP conserva los tiempos y las fórmulas del movimiento. Las
+rotaciones se escriben usando los pivotes del viewBox de Paris sin calcular
+los límites de cada pieza durante la hidratación. Se compararon 461 pasos
+por motor en Chromium, Firefox y WebKit. Cambiaron menos de 0,001 unidades
+en los coeficientes de las matrices por redondeo. Los estados y las opacidades
+coincidieron. Los enlaces a logros se validan con el contenido ya enviado en
+el idioma activo. El JavaScript de la página pasó de 12 263 a 10 562 bytes
+con gzip. Esta reducción corresponde al archivo de la ruta, no a todo el sitio.
+
 ## Idea
 
 Un callejón de Tokio a la noche, visto de perfil, con estética lofi y Paris
@@ -43,7 +93,7 @@ Cada fachada es una sección del portfolio. El gato es el indicador de progreso.
   en iPhone 13 y Pixel 7 emulados en ambas orientaciones. El build local
   de producción alcanzó 87 en rendimiento para `/en` y 88 para `/es`, con
   100 en accesibilidad en ambas rutas (Lighthouse móvil; metas: 85 y 95).
-- **Fase 6 — implementada y verificada en CI.** Reproductor de *Gentle Pathways*,
+- **Fase 6 — implementada y verificada en CI.** Reproductor de _Gentle Pathways_,
   reflejos y detalles del gato ajustados e imagen social renovada. La entrega
   quedó integrada a `main` en el [PR #1](https://github.com/matiarias/portfolio-experimental/pull/1)
   (`610e8af`). El [CI del PR](https://github.com/matiarias/portfolio-experimental/actions/runs/45724629338)
@@ -71,7 +121,7 @@ Cada fachada es una sección del portfolio. El gato es el indicador de progreso.
   [guía de revisión manual](#revisión-manual-antes-de-vercel).
   No hay un teléfono físico disponible en la sesión de revisión, ni un
   entorno con VoiceOver o NVDA activo.
-- **Pista.** Se conserva *Gentle Pathways* por decisión del proyecto. El
+- **Pista.** Se conserva _Gentle Pathways_ por decisión del proyecto. El
   origen informado es un video público de YouTube; no consta la licencia
   de redistribución ni un crédito verificable.
 - **SEO y marca.** El favicon simplifica el rostro del gato: gris pizarra,
@@ -93,10 +143,23 @@ Cada fachada es una sección del portfolio. El gato es el indicador de progreso.
   del arranque, antes de ajustar la escena. Esta medición no sustituye la
   prueba de fluidez en un teléfono real.
 
+### Fase final de revisión
+
+- [ ] Retomar la espera gráfica de Chromium de Playwright en Windows. Comparar
+      trazas del hilo principal, el compositor y la GPU con Chrome instalado en
+      el mismo equipo, manteniendo el build y la versión de Lighthouse. Registrar
+      tres corridas por entorno y distinguir CPU de tiempo de espera.
+- [ ] En Chrome de un iPhone físico, recorrer el callejón antes y después de
+      abrir y cerrar cada diálogo. Confirmar que no quedan contornos en el HUD.
+      Repetir con teclado y lector de pantalla para comprobar el retorno del foco.
+- [ ] Validar enlaces, tarjetas ES y EN y `noindex` en una preview. Comprobar
+      las vistas previas públicas y la indexación tras un despliegue autorizado.
+
 ### Revisión manual antes de Vercel
 
 - Para repetir Lighthouse, compilá y serví con `npm run start -- --port 3100`.
-  Con Chrome instalado, corré `npx --yes lighthouse@13.6.0 http://localhost:3100/es --only-categories=performance,accessibility`
+  Con `CHROME_PATH` apuntando al ejecutable de Chrome instalado, corré
+  `npx --yes lighthouse@13.8.0 http://127.0.0.1:3100/es --only-categories=performance,accessibility --chrome-flags="--headless --disable-extensions"`
   y repetilo para `/en`. Hacé tres corridas por ruta sin otras pruebas en
   paralelo y anotá la mediana. Metas: 85 en rendimiento y 95 en accesibilidad.
 - Para probar desde un teléfono, iniciá el build con
@@ -135,12 +198,12 @@ Nunca hacer merge a `main` sin un pedido explícito del usuario.
   visto de frente, no un corredor.
 - Paradas, de izquierda a derecha:
 
-| Parada | Fachada | Sección |
-| --- | --- | --- |
-| `entrance` | portón corredizo y cartel grande | portada: nombre y rol |
-| `about` | ramen shop con cortina noren y vapor | sobre mí |
-| `experience` | edificio de oficinas | experiencia |
-| `contact` | cabina telefónica y expendedora | contacto |
+| Parada       | Fachada                              | Sección               |
+| ------------ | ------------------------------------ | --------------------- |
+| `entrance`   | portón corredizo y cartel grande     | portada: nombre y rol |
+| `about`      | ramen shop con cortina noren y vapor | sobre mí              |
+| `experience` | edificio de oficinas                 | experiencia           |
+| `contact`    | cabina telefónica y expendedora      | contacto              |
 
 - La torre conserva sus ocho ventanas decorativas y el patrón de luces. Un
   único botón central abre la experiencia en una columna, del período más
@@ -158,7 +221,7 @@ Nunca hacer merge a `main` sin un pedido explícito del usuario.
   sin JS), cierra el contenido a la izquierda con un separador corto y
   ámbar suave (`#E8BA83`). El año UTC se calcula al generar el HTML y se
   renueva al volver a compilar.
-- *Gentle Pathways* usa un botón de reproducir/pausar junto a Modo lectura,
+- _Gentle Pathways_ usa un botón de reproducir/pausar junto a Modo lectura,
   en la segunda fila en móvil. El título aparece al sonar en escritorio.
   No hay descarga ni reproducción antes de pulsarlo. Sigue al abrir diálogos
   o cambiar de pestaña, sujeto al navegador. Se detiene al pulsar Pausa o al
@@ -174,20 +237,20 @@ Nunca hacer merge a `main` sin un pedido explícito del usuario.
 
 ## Paleta
 
-| Token | Valor | Uso |
-| --- | --- | --- |
-| `--ink` | `#05060f` | fondo profundo |
-| `--night-900` | `#0b1020` | cielo alto |
-| `--night-800` | `#121a2e` | edificios en sombra |
-| `--night-700` | `#1b2540` | superficies |
-| `--neon-magenta` | `#ff2e88` | acento primario |
-| `--neon-cyan` | `#22e0ff` | acento secundario |
-| `--neon-amber` | `#ffb347` | luz cálida y portada |
-| `--neon-jade` | `#83edc3` | cabina y reflejos de contacto |
-| `--neon-violet` | `#8b5cf6` | acento terciario |
-| `--paper` | `#fff4e6` | texto principal |
-| `--muted` | `#9aa6bd` | texto secundario |
-| `--ground` | `#0a0d18` | asfalto mojado |
+| Token            | Valor     | Uso                           |
+| ---------------- | --------- | ----------------------------- |
+| `--ink`          | `#05060f` | fondo profundo                |
+| `--night-900`    | `#0b1020` | cielo alto                    |
+| `--night-800`    | `#121a2e` | edificios en sombra           |
+| `--night-700`    | `#1b2540` | superficies                   |
+| `--neon-magenta` | `#ff2e88` | acento primario               |
+| `--neon-cyan`    | `#22e0ff` | acento secundario             |
+| `--neon-amber`   | `#ffb347` | luz cálida y portada          |
+| `--neon-jade`    | `#83edc3` | cabina y reflejos de contacto |
+| `--neon-violet`  | `#8b5cf6` | acento terciario              |
+| `--paper`        | `#fff4e6` | texto principal               |
+| `--muted`        | `#9aa6bd` | texto secundario              |
+| `--ground`       | `#0a0d18` | asfalto mojado                |
 
 Cada fachada tiene un neón dominante asignado en
 [scene.ts](src/content/scene.ts). El resto de la escena se mantiene en índigo
@@ -259,7 +322,7 @@ tarjetas de Contacto y el modal de Experiencia mantiene su cian.
   disparador, sin cargar Flip. Sin disparador visible, se usa una entrada
   breve por escala y opacidad. La entrada se acota a 400 ms de tiempo real:
   si el hilo principal se frena, el panel termina de entrar en lugar de
-  arrastrarse por el *lag smoothing* de GSAP.
+  arrastrarse por el _lag smoothing_ de GSAP.
 - Los paneles se mantienen centrados. Si el contenido no cabe, solo se
   desplaza su cuerpo; los controles de idioma y cierre quedan a la vista.
 
@@ -271,14 +334,14 @@ fachada y siguen disponibles hasta que sale. Los botones recortados por el
 viewport quedan fuera de la interacción y del orden de teclado. El gato
 responde al movimiento y se puede acariciar.
 
-| Momento | Respuesta |
-| --- | --- |
-| Scroll | La calle se desplaza, el gato camina y los carteles se encienden al llegar |
-| Clic, toque o teclado en el ramen o la cabina | Se abre el panel de bio o contacto |
-| Clic, toque o teclado en «Ver experiencia» | Se abre toda la trayectoria, con scroll dentro del modal |
-| Cursor cerca del gato | Las pupilas lo siguen |
-| Clic, toque o teclado sobre el gato | Se acurruca; el ronroneo queda para la fase de audio |
-| Pausa en la calle | Se sienta y, tras unos 8 segundos de inactividad, se duerme |
+| Momento                                       | Respuesta                                                                  |
+| --------------------------------------------- | -------------------------------------------------------------------------- |
+| Scroll                                        | La calle se desplaza, el gato camina y los carteles se encienden al llegar |
+| Clic, toque o teclado en el ramen o la cabina | Se abre el panel de bio o contacto                                         |
+| Clic, toque o teclado en «Ver experiencia»    | Se abre toda la trayectoria, con scroll dentro del modal                   |
+| Cursor cerca del gato                         | Las pupilas lo siguen                                                      |
+| Clic, toque o teclado sobre el gato           | Se acurruca; el ronroneo queda para la fase de audio                       |
+| Pausa en la calle                             | Se sienta y, tras unos 8 segundos de inactividad, se duerme                |
 
 En móvil no hay hover: cada interacción se resuelve con tap y los targets tienen
 al menos 44×44 px. El gesto vertical sigue desplazando la página; no se secuestra
@@ -296,9 +359,15 @@ placas retroiluminadas de la cabina; en lectura mantienen su formato de tarjetas
 - El modo lectura contiene el contenido en HTML semántico. Las capas visuales
   quedan fuera del árbol de accesibilidad; el HUD, el gato y los controles de
   la parada tienen foco visible y nombre traducido.
-- Escape o el botón Cerrar cierran los paneles. Se restaura el foco al
-  disparador después de actualizar el historial; sin disparador, al enlace de
-  la parada en el HUD.
+- Al abrir por teclado, Cerrar recibe el foco. Escape vuelve al disparador
+  o, si ya no está disponible, al enlace de la parada. Por toque se enfoca el
+  título estático y se evita arrastrar el foco al HUD al seguir caminando.
+  Un enlace a un logro prioriza su encabezado. Repetir en Chrome para iPhone
+  la secuencia de carga, scroll, apertura de Contacto, cierre y scroll.
+- Las tarjetas de 1200 × 630 usan la entrada real y el rol localizado.
+  La captura oculta los controles sin modificar la escena del sitio.
+- UI Taste sirve para detectar problemas de jerarquía e interacción. Cualquier
+  ajuste estético, incluso sutil, requiere aprobación individual.
 
 ## Referencias
 
@@ -315,5 +384,5 @@ el control del patrón de luces de la fachada.
 - Un quinto local o una sección nueva.
 - 3D real, WebGL o three.js.
 - Tema claro.
-- Cambiar la pista del callejón, *Gentle Pathways*.
+- Cambiar la pista del callejón, _Gentle Pathways_.
 - Retirar o mover el material histórico del autocine como parte de la Fase 6.
