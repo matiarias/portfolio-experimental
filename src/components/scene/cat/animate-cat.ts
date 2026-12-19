@@ -4,33 +4,34 @@ import { advanceGait, CAT_MOTION, easePose, stillGait } from "@/lib/cat-motion";
 type Rest = "idle" | "sit" | "sleep" | "lookUp" | "pet";
 
 export function animateCat(root: HTMLDivElement, wake: () => void) {
-  const rig = gsap.utils.selector(root);
   const viewport = root.parentElement;
   const button = root.querySelector<HTMLButtonElement>(".cat-pet");
   const feedback = root.querySelector<HTMLElement>("[data-cat-feedback]");
-  const part = (name: string) => rig(`[data-cat-part="${name}"]`);
-  const bodyY = gsap.quickSetter(part("body"), "y", "px");
-  const headRotation = gsap.quickSetter(part("head"), "rotation", "deg");
-  const tailRotation = gsap.quickSetter(part("tail"), "rotation", "deg");
-  const tailTipRotation = gsap.quickSetter(part("tail-tip"), "rotation", "deg");
-  const facingX = gsap.quickSetter(part("facing"), "scaleX");
-  const foreleg = ["front-far", "front-near"].map((name) => gsap.quickSetter(part(name), "rotation", "deg"));
-  const hindleg = ["back-near", "back-far"].map((name) => gsap.quickSetter(part(name), "rotation", "deg"));
+  // The ticker supplies the pose. The pivots already use SVG viewBox units,
+  // so the browser can rotate around them without measuring each part's bounds.
+  function part(name: string) {
+    const element = root.querySelector<SVGElement>(`[data-cat-part="${name}"]`);
+    if (!element) throw new Error(`Missing cat part: ${name}`);
+    return element;
+  }
+
+  function rotation(name: string, x: number, y: number) {
+    const element = part(name);
+    return (angle: number) => element.setAttribute("transform", `rotate(${angle} ${x} ${y})`);
+  }
+
+  const facingGroup = part("facing");
+  const body = part("body");
+  const pupils = part("pupils");
+  const headRotation = rotation("head", 87, 57);
+  const tailRotation = rotation("tail", 34, 64);
+  const tailTipRotation = rotation("tail-tip", 15, 48);
+  const foreleg = [rotation("front-far", 80, 66), rotation("front-near", 87, 67)];
+  const hindleg = [rotation("back-near", 43, 67), rotation("back-far", 55, 67)];
   const hindOpacity = gsap.quickSetter(part("hind-legs"), "opacity");
   const haunchOpacity = gsap.quickSetter(part("haunch"), "opacity");
   const openEyes = gsap.quickSetter(part("open-eyes"), "opacity");
   const closedEyes = gsap.quickSetter(part("closed-eyes"), "opacity");
-  const pupilsX = gsap.quickSetter(part("pupils"), "x", "px");
-  const pupilsY = gsap.quickSetter(part("pupils"), "y", "px");
-
-  // These pivots are in viewBox coordinates, independent of the responsive SVG size.
-  const pivots = {
-    facing: "64 64", head: "87 57", tail: "34 64", "tail-tip": "15 48",
-    "front-far": "80 66", "front-near": "87 67", "back-near": "43 67", "back-far": "55 67",
-  };
-  for (const [name, svgOrigin] of Object.entries(pivots)) {
-    gsap.set(part(name), { svgOrigin });
-  }
 
   let gait = stillGait;
   let rest: Rest = "idle";
@@ -51,11 +52,14 @@ export function animateCat(root: HTMLDivElement, wake: () => void) {
   function scheduleRest() {
     window.clearTimeout(timer);
     if (document.hidden || moving || rest === "pet" || rest === "sleep" || rest === "lookUp") return;
-    timer = window.setTimeout(() => {
-      rest = rest === "sit" ? "sleep" : "sit";
-      wake();
-      scheduleRest();
-    }, rest === "sit" ? CAT_MOTION.sleepDelay - CAT_MOTION.sitDelay : CAT_MOTION.sitDelay);
+    timer = window.setTimeout(
+      () => {
+        rest = rest === "sit" ? "sleep" : "sit";
+        wake();
+        scheduleRest();
+      },
+      rest === "sit" ? CAT_MOTION.sleepDelay - CAT_MOTION.sitDelay : CAT_MOTION.sitDelay,
+    );
   }
 
   function pet() {
@@ -84,7 +88,7 @@ export function animateCat(root: HTMLDivElement, wake: () => void) {
 
   function point(event: PointerEvent) {
     if (event.pointerType !== "mouse" || document.hidden) return;
-    const rect = bounds ??= root.getBoundingClientRect();
+    const rect = (bounds ??= root.getBoundingClientRect());
     const x = (event.clientX - rect.left - rect.width / 2) / rect.width;
     const y = (event.clientY - rect.top - rect.height * 0.56) / rect.height;
     if (Math.abs(x) > 2.25 || Math.abs(y) > 2.1) {
@@ -103,7 +107,9 @@ export function animateCat(root: HTMLDivElement, wake: () => void) {
     wake();
   }
 
-  const remeasure = () => { bounds = undefined; };
+  const remeasure = () => {
+    bounds = undefined;
+  };
 
   function setVisible(visible: boolean) {
     window.clearTimeout(timer);
@@ -163,25 +169,32 @@ export function animateCat(root: HTMLDivElement, wake: () => void) {
 
       const cycle = gait.phase * Math.PI * 2;
       const swing = Math.sin(cycle) * gait.stride;
-      facingX(facing);
+      facingGroup.setAttribute("transform", `matrix(${facing} 0 0 1 ${64 * (1 - facing)} 0)`);
       foreleg[0](swing * 25 + seat * 7 + tuck * 36);
       foreleg[1](-swing * 30 - seat * 5 - tuck * 23);
       hindleg[0](swing * 29 - seat * 32);
       hindleg[1](-swing * 24 + seat * 29);
       hindOpacity(1 - seat);
       haunchOpacity(seat);
-      bodyY(seat * 3 + tuck * 10 - Math.abs(swing) * 3.5);
+      body.setAttribute("transform", `translate(0 ${seat * 3 + tuck * 10 - Math.abs(swing) * 3.5})`);
       headRotation(tilt + swing * 5);
       tailRotation(seat * -19 + tuck * -12 + swing * 16);
       tailTipRotation(seat * -19 + tuck * -10 + Math.sin(cycle - 0.7) * gait.stride * 21);
       openEyes(1 - shut);
       closedEyes(shut);
-      pupilsX(gazeX);
-      pupilsY(gazeY);
+      pupils.setAttribute("transform", `translate(${gazeX} ${gazeY})`);
 
-      return gait.stride !== 0 || gait.velocity !== 0 || seat !== sitTarget ||
-        tuck !== tuckTarget || shut !== shutTarget || tilt !== tiltTarget ||
-        facing !== gait.direction || gazeX !== xTarget || gazeY !== yTarget;
+      return (
+        gait.stride !== 0 ||
+        gait.velocity !== 0 ||
+        seat !== sitTarget ||
+        tuck !== tuckTarget ||
+        shut !== shutTarget ||
+        tilt !== tiltTarget ||
+        facing !== gait.direction ||
+        gazeX !== xTarget ||
+        gazeY !== yTarget
+      );
     },
     destroy() {
       window.clearTimeout(timer);
