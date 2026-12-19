@@ -19,7 +19,7 @@ test("preserves the experience highlight in the localized deep link", async ({ p
   const dialog = page.getByRole("dialog");
   const highlight = dialog.locator('[data-panel-anchor="experience/1-1"]');
   await expect(highlight).toBeFocused();
-  const spanish = dialog.getByRole("link", { name: "Español" });
+  const spanish = dialog.getByRole("link", { name: "ES · Español" });
   await expect(spanish).toHaveAttribute("href", "/es#experience/1-1");
   await page.goto("/es#experience/1-1");
   await expect(page).toHaveURL(/\/es#experience\/1-1$/);
@@ -29,6 +29,29 @@ test("preserves the experience highlight in the localized deep link", async ({ p
 
 test.describe("mobile", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
+
+  test("touch dialogs leave no focus ring on Close or the previous chapter", async ({ page }) => {
+    for (const [locale, stop] of [
+      ["es", "contact"],
+      ["en", "experience"],
+      ["es", "about"],
+    ]) {
+      const url = "/" + locale + "#" + stop;
+      await page.goto(url);
+      const trigger = page.locator('[data-stop="' + stop + '"] .scene-hotspots button:enabled').first();
+      await expect(trigger).toBeInViewport();
+      await trigger.tap();
+      await expect(page.locator(".chapter-title")).toBeFocused();
+      const close = page.locator(".chapter-close");
+      await expect(close).toHaveCSS("outline-style", "none");
+      await close.tap();
+      await expect(page.getByRole("dialog")).toBeHidden();
+      await expect(page).toHaveURL(url);
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await expect(page.locator("#alley-stage")).toHaveAttribute("data-lit-facade", "entrance");
+      await expect(page.locator(".hud-nav a:focus")).toHaveCount(0);
+    }
+  });
 
   test("navigates to the Experience facade and opens it by touch", async ({ page }) => {
     await page.goto("/es");
@@ -42,7 +65,10 @@ test.describe("mobile", () => {
     expect(hint.y + hint.height).toBeLessThan(signature.y);
     await nav.getByRole("link", { name: "Experiencia", exact: true }).tap();
     await expect(page.locator("#alley-stage")).toHaveAttribute("data-lit-facade", "experience");
-    await expect(nav.getByRole("link", { name: "Experiencia", exact: true })).toHaveAttribute("aria-current", "location");
+    await expect(nav.getByRole("link", { name: "Experiencia", exact: true })).toHaveAttribute(
+      "aria-current",
+      "location",
+    );
     const trigger = page.getByRole("button", { name: "Ver experiencia" });
     await expect(trigger).toBeInViewport({ ratio: 0.99 });
     await trigger.tap();

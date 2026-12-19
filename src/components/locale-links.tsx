@@ -12,7 +12,7 @@ export default function LocaleLinks({ locale, suffix, label }: { locale: Locale;
           scroll={false}
           lang={language}
           hrefLang={language}
-          aria-label={language === "en" ? "English" : "Español"}
+          aria-label={language === "en" ? "EN · English" : "ES · Español"}
           aria-current={language === locale ? "page" : undefined}
         >
           {language.toUpperCase()}

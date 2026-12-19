@@ -5,10 +5,17 @@ import { useGSAP } from "@gsap/react";
 import { gsap } from "gsap";
 import type { PanelHash } from "@/lib/alley-location";
 
-export type PanelOrigin = { hash: PanelHash; trigger: HTMLElement };
+export type PanelOrigin = { hash: PanelHash; trigger: HTMLElement; touch?: boolean };
 
 export default function PanelSurface({
-  hash, title, tone, close, languageLinks, originRef, onDismiss, children,
+  hash,
+  title,
+  tone,
+  close,
+  languageLinks,
+  originRef,
+  onDismiss,
+  children,
 }: {
   hash: PanelHash | null;
   title: string;
@@ -70,55 +77,67 @@ export default function PanelSurface({
     };
   }, []);
 
-  useGSAP(() => {
-    const dialog = dialogRef.current;
-    const surface = surfaceRef.current;
-    if (!dialog || !surface) return;
-    if (!hash) {
-      if (dialog.open) {
-        programmaticCloses.current += 1;
-        dialog.close();
+  useGSAP(
+    () => {
+      const dialog = dialogRef.current;
+      const surface = surfaceRef.current;
+      if (!dialog || !surface) return;
+      if (!hash) {
+        if (dialog.open) {
+          programmaticCloses.current += 1;
+          dialog.close();
+        }
+        return;
       }
-      return;
-    }
-    const wasOpen = dialog.open;
-    if (!wasOpen) dialog.showModal();
-    const body = bodyRef.current;
-    const target = Array.from(body?.querySelectorAll<HTMLElement>("[data-panel-anchor]") ?? [])
-      .find((item) => item.dataset.panelAnchor === hash.slice(1));
-    body?.scrollTo(0, 0);
-    if (body && target) {
-      // Only scroll the dialog body; the alley stays at its current position.
-      body.scrollTop = target.getBoundingClientRect().top - body.getBoundingClientRect().top - 12;
-    }
-    (target ?? closeRef.current)?.focus({ preventScroll: true });
-    if (wasOpen) return;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+      const wasOpen = dialog.open;
+      if (!wasOpen) dialog.showModal();
+      const body = bodyRef.current;
+      const target = Array.from(body?.querySelectorAll<HTMLElement>("[data-panel-anchor]") ?? []).find(
+        (item) => item.dataset.panelAnchor === hash.slice(1),
+      );
+      body?.scrollTo(0, 0);
+      if (body && target) {
+        // Only scroll the dialog body; the alley stays at its current position.
+        body.scrollTop = target.getBoundingClientRect().top - body.getBoundingClientRect().top - 12;
+      }
+      const origin = originRef.current;
+      const touch = origin?.hash === hash && origin.touch;
+      const initial = touch ? dialog.querySelector<HTMLElement>(".chapter-title") : closeRef.current;
+      (target ?? initial)?.focus({ preventScroll: true });
+      if (wasOpen) return;
+      if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
 
-    const origin = originRef.current;
-    let from: gsap.TweenVars = { scale: 0.965 };
-    if (origin?.hash === hash && origin.trigger.isConnected) {
-      const trigger = origin.trigger.getBoundingClientRect();
-      const panel = surface.getBoundingClientRect();
-      if (trigger.width && trigger.height && panel.width && panel.height) {
-        // The surface's transform origin is its top-left corner.
-        from = {
-          x: trigger.left - panel.left,
-          y: trigger.top - panel.top,
-          scaleX: trigger.width / panel.width,
-          scaleY: trigger.height / panel.height,
-        };
+      let from: gsap.TweenVars = { scale: 0.965 };
+      if (origin?.hash === hash && origin.trigger.isConnected) {
+        const trigger = origin.trigger.getBoundingClientRect();
+        const panel = surface.getBoundingClientRect();
+        if (trigger.width && trigger.height && panel.width && panel.height) {
+          // The surface's transform origin is its top-left corner.
+          from = {
+            x: trigger.left - panel.left,
+            y: trigger.top - panel.top,
+            scaleX: trigger.width / panel.width,
+            scaleY: trigger.height / panel.height,
+          };
+        }
       }
-    }
-    const tween = gsap.from(surface, { ...from, opacity: 0, duration: 0.34, ease: "power2.out", clearProps: "transform,opacity" });
-    // GSAP's lag smoothing stretches short tweens when frames stall, which can turn this
-    // entrance into a multi-second crawl on a busy main thread. Cap it on wall-clock time.
-    const settle = window.setTimeout(() => {
-      if (tween.isActive()) tween.progress(1);
-    }, 400);
-    tween.eventCallback("onComplete", () => window.clearTimeout(settle));
-    return () => window.clearTimeout(settle);
-  }, { dependencies: [hash], revertOnUpdate: true });
+      const tween = gsap.from(surface, {
+        ...from,
+        opacity: 0,
+        duration: 0.34,
+        ease: "power2.out",
+        clearProps: "transform,opacity",
+      });
+      // GSAP's lag smoothing stretches short tweens when frames stall, which can turn this
+      // entrance into a multi-second crawl on a busy main thread. Cap it on wall-clock time.
+      const settle = window.setTimeout(() => {
+        if (tween.isActive()) tween.progress(1);
+      }, 400);
+      tween.eventCallback("onComplete", () => window.clearTimeout(settle));
+      return () => window.clearTimeout(settle);
+    },
+    { dependencies: [hash], revertOnUpdate: true },
+  );
 
   return (
     <dialog
@@ -138,10 +157,16 @@ export default function PanelSurface({
       <article className="chapter-surface" ref={surfaceRef}>
         <header className="chapter-toolbar">
           {languageLinks}
-          <form method="dialog"><button type="submit" className="chapter-close" ref={closeRef}>{close}</button></form>
+          <form method="dialog">
+            <button type="submit" className="chapter-close" ref={closeRef}>
+              {close}
+            </button>
+          </form>
         </header>
         <div className="chapter-body" ref={bodyRef} role="region" aria-labelledby={titleId} tabIndex={0}>
-          <h1 className="chapter-title" id={titleId}>{title}</h1>
+          <h1 className="chapter-title" tabIndex={-1} id={titleId}>
+            {title}
+          </h1>
           {children}
         </div>
       </article>

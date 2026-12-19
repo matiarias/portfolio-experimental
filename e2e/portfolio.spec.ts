@@ -26,7 +26,7 @@ test("hydrates both languages without warnings and preserves the active stop", a
   await page.getByRole("link", { name: "Experiencia", exact: true }).press("Enter");
   await expect(page).toHaveURL(/\/es#experience$/);
   await expect(page.getByRole("button", { name: "Ver experiencia" })).toBeVisible();
-  await page.getByRole("link", { name: "English" }).click();
+  await page.getByRole("link", { name: "EN · English" }).click();
   await expect(page).toHaveURL(/\/en#experience$/);
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
   await expect(page.getByRole("button", { name: "View experience" })).toBeVisible();
