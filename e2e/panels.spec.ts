@@ -68,6 +68,8 @@ test.describe("mobile", () => {
       await close.tap();
       await expect(page.getByRole("dialog")).toBeHidden();
       await expect(page).toHaveURL(url);
+      // Model native focus restoration arriving just before the facade leaves view.
+      await trigger.evaluate((button: HTMLButtonElement) => button.focus({ preventScroll: true }));
       await page.evaluate(() => window.scrollTo(0, 0));
       await expect(page.locator("#alley-stage")).toHaveAttribute("data-lit-facade", "entrance");
       await expect(page.locator(".hud-nav a:focus")).toHaveCount(0);

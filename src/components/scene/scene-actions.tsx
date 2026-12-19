@@ -7,6 +7,7 @@ import type { PanelHash } from "@/lib/alley-location";
 export const SceneActions = createContext<{
   availableStop: StopId | null;
   open: (hash: PanelHash, trigger: HTMLButtonElement) => void;
+  releaseHotspotFocus: (stop: StopId, control: HTMLButtonElement) => void;
 } | null>(null);
 
 export function focusStopLink(stop: StopId) {
@@ -14,7 +15,9 @@ export function focusStopLink(stop: StopId) {
 }
 
 export function SceneHotspots({ stop, children }: { stop: StopId; children: ReactNode }) {
-  const active = useContext(SceneActions)?.availableStop === stop;
+  const actions = useContext(SceneActions);
+  const active = actions?.availableStop === stop;
+  const releaseHotspotFocus = actions?.releaseHotspotFocus;
   const groupRef = useRef<HTMLDivElement>(null);
 
   useLayoutEffect(() => {
@@ -24,20 +27,23 @@ export function SceneHotspots({ stop, children }: { stop: StopId; children: Reac
 
     const buttons = [...group.querySelectorAll("button")];
     function setVisible(button: HTMLButtonElement, visible: boolean) {
-      if (!visible && document.activeElement === button) focusStopLink(stop);
+      if (!visible && document.activeElement === button) releaseHotspotFocus?.(stop, button);
       button.disabled = !visible;
       if (visible) button.removeAttribute("aria-hidden");
       else button.setAttribute("aria-hidden", "true");
     }
 
     const visibleThreshold = 0.999;
-    const observer = new IntersectionObserver((entries) => {
-      for (const entry of entries) {
-        const button = entry.target as HTMLButtonElement;
-        const visible = entry.isIntersecting && entry.intersectionRatio >= visibleThreshold;
-        setVisible(button, visible);
-      }
-    }, { root: viewport, threshold: [visibleThreshold] });
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          const button = entry.target as HTMLButtonElement;
+          const visible = entry.isIntersecting && entry.intersectionRatio >= visibleThreshold;
+          setVisible(button, visible);
+        }
+      },
+      { root: viewport, threshold: [visibleThreshold] },
+    );
 
     buttons.forEach((button) => {
       setVisible(button, false);
@@ -47,12 +53,21 @@ export function SceneHotspots({ stop, children }: { stop: StopId; children: Reac
       observer.disconnect();
       buttons.forEach((button) => setVisible(button, false));
     };
-  }, [active, stop]);
+  }, [active, stop, releaseHotspotFocus]);
 
-  return <div className="scene-hotspots" hidden={!active} ref={groupRef}>{children}</div>;
+  return (
+    <div className="scene-hotspots" hidden={!active} ref={groupRef}>
+      {children}
+    </div>
+  );
 }
 
-export function SceneButton({ hash, children, className, label }: {
+export function SceneButton({
+  hash,
+  children,
+  className,
+  label,
+}: {
   hash: PanelHash;
   children: ReactNode;
   className: string;

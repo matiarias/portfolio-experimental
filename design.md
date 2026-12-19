@@ -176,6 +176,11 @@ como control. Mantener las opciones normales en CI y en la medición de referenc
 
 ### Fase final de revisión
 
+- WebKit de Linux dejó el foco en el HUD al salir de una fachada después de
+  cerrar un diálogo por toque. Tanto el cambio de fachada como el observador
+  de visibilidad ahora descartan ese foco en modo táctil. Con teclado, ambos
+  siguen transfiriéndolo al enlace de la fachada.
+
 - [x] Comparar las esperas de Chromium y Chrome instalado en Windows y registrar
       el efecto de la rasterización sin cambiar la escena.
 - [x] Revisar con axe en Chromium a 390 × 844 la entrada, los tres diálogos

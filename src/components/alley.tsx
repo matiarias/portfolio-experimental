@@ -138,12 +138,22 @@ export default function Alley({
     [writeHash, copy.experience],
   );
 
-  const handleFacadeChange = useCallback((next: StopId | null) => {
-    const previous = document.activeElement?.closest(".scene-hotspots")?.closest<HTMLElement>("[data-stop]");
-    const stop = previous ? stopFromHash(`#${previous.dataset.stop}`) : null;
-    if (stop && stop !== next) focusStopLink(stop);
-    setFacade((previous) => ({ visible: next, last: next ?? previous.last }));
+  const releaseHotspotFocus = useCallback((stop: StopId, control: HTMLElement) => {
+    // Native dialog restoration can occur after the hash has already changed.
+    if (touch.current) control.blur();
+    else focusStopLink(stop);
   }, []);
+
+  const handleFacadeChange = useCallback(
+    (next: StopId | null) => {
+      const control = document.activeElement;
+      const previous = control?.closest(".scene-hotspots")?.closest<HTMLElement>("[data-stop]");
+      const stop = previous ? stopFromHash(`#${previous.dataset.stop}`) : null;
+      if (stop && stop !== next && control instanceof HTMLElement) releaseHotspotFocus(stop, control);
+      setFacade((previous) => ({ visible: next, last: next ?? previous.last }));
+    },
+    [releaseHotspotFocus],
+  );
 
   useEffect(() => {
     const hashStop = stopFromHash(window.location.hash);
@@ -270,7 +280,7 @@ export default function Alley({
         ) : (
           <>
             <h1 className="scene-heading sr-only">{name}</h1>
-            <SceneActions.Provider value={{ availableStop: facade.visible, open: openPanel }}>
+            <SceneActions.Provider value={{ availableStop: facade.visible, open: openPanel, releaseHotspotFocus }}>
               <Stage
                 scrollHint={copy.scrollHint}
                 petLabel={copy.petCat}
