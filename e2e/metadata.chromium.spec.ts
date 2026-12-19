@@ -1,15 +1,31 @@
 import { expect, test } from "@playwright/test";
 
 test("serves the localized social cards and share image", async ({ page, request }) => {
-  for (const [locale, alt] of [["en", /a cat in a Tokyo alley/], ["es", /un gato en un callejón/]] as const) {
+  for (const [locale, alt] of [
+    ["en", /a cat in a Tokyo alley/],
+    ["es", /un gato en un callejón/],
+  ] as const) {
     await page.goto(`/${locale}`);
-    await expect(page.locator('meta[property="og:image"]')).toHaveAttribute("content", /\/media\/alley-social\.png$/);
+    const path = `/media/alley-social-${locale}.png`;
+    const canonical = await page.locator('link[rel="canonical"]').getAttribute("href");
+    if (!canonical) throw new Error("Missing canonical");
+    expect(new URL(canonical).pathname).toBe(`/${locale}`);
+    const url = new URL(path, canonical).href;
+    await expect(page.locator("html")).toHaveAttribute("lang", new RegExp("^" + locale + "(-|$)"));
+    for (const language of ["en", "es", "x-default"]) {
+      const target = new URL(language === "en" ? "/en" : "/es", canonical);
+      await expect(page.locator(`link[hreflang="${language}"]`)).toHaveAttribute("href", target.href);
+    }
+    await expect(page.locator('meta[property="og:url"]')).toHaveAttribute("content", canonical);
+    const image = await request.get(path);
+    expect(image.headers()["content-type"]).toContain("image/png");
+    const bytes = await image.body();
+    expect([bytes.readUInt32BE(16), bytes.readUInt32BE(20)]).toEqual([1200, 630]);
+    await expect(page.locator('meta[property="og:image"]')).toHaveAttribute("content", url);
     await expect(page.locator('meta[property="og:image:alt"]')).toHaveAttribute("content", alt);
-    await expect(page.locator('meta[name="twitter:image"]')).toHaveAttribute("content", /\/media\/alley-social\.png$/);
+    await expect(page.locator('meta[name="twitter:image"]')).toHaveAttribute("content", url);
+    await expect(page.locator('meta[name="twitter:image:alt"]')).toHaveAttribute("content", alt);
   }
-  const image = await request.get("/media/alley-social.png");
-  expect(image.ok()).toBe(true);
-  expect(image.headers()["content-type"]).toContain("image/png");
 });
 
 test("serves bilingual search metadata, the favicon and crawler routes", async ({ page, request }) => {
@@ -20,7 +36,7 @@ test("serves bilingual search metadata, the favicon and crawler routes", async (
   const english = new URL("/en", canonical).href;
   await expect(page.locator('link[rel="alternate"][hreflang="en"]')).toHaveAttribute("href", english);
   await expect(page.locator('link[rel="alternate"][hreflang="x-default"]')).toHaveAttribute("href", canonical);
-  const profile = JSON.parse(await page.locator('script[type="application/ld+json"]').textContent() ?? "");
+  const profile = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent()) ?? "");
   expect(profile).toMatchObject({
     "@type": "ProfilePage",
     url: canonical,

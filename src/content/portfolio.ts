@@ -18,7 +18,7 @@ export function panelFromHash(hash: string): Panel {
 const en = {
   description:
     "Matias Arias, Software Engineer from Argentina with a focus on frontend. Walk a neon Tokyo alley at night to explore his work in banking and investment products.",
-  shareImageAlt: "Matias Arias, Software Engineer: an amber neon sign and a cat in a Tokyo alley at night.",
+  shareImageAlt: "Matias Arias, Software Engineer · Frontend: an amber neon sign and a cat in a Tokyo alley at night.",
   language: "Language",
   navigation: "Chapters",
   reading: "Reading mode",
@@ -56,7 +56,8 @@ export const dictionaries = {
   es: {
     description:
       "Matias Arias, Software Engineer de Argentina con foco en frontend. Recorré un callejón nocturno de neón en Tokio para conocer mi trabajo en productos bancarios y de inversión.",
-    shareImageAlt: "Matias Arias, Software Engineer: un cartel de neón ámbar y un gato en un callejón nocturno de Tokio.",
+    shareImageAlt:
+      "Matias Arias, ingeniero de software · Frontend: un cartel de neón ámbar y un gato en un callejón nocturno de Tokio.",
     language: "Idioma",
     navigation: "Capítulos",
     reading: "Modo lectura",
