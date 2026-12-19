@@ -14,15 +14,36 @@ test("opens Experience with the keyboard and restores focus on Escape", async ({
   await expect(trigger).toBeFocused();
 });
 
-test("preserves the experience highlight in the localized deep link", async ({ page }) => {
+test("returns keyboard focus to the skip link after closing About", async ({ page, browserName }) => {
+  await page.goto("/es");
+  await expect(page.locator(".band-street")).toHaveAttribute("style", /transform/);
+  const skip = page.getByRole("link", { name: "Saltar al contenido" });
+  // Playwright's Windows WebKit skips links on Tab, even in a plain HTML page.
+  if (browserName === "webkit" && process.platform === "win32") {
+    await expect(page.locator("a[href], button").first()).toHaveClass("skip-link");
+    await skip.focus();
+  } else {
+    await page.keyboard.press("Tab");
+  }
+  await expect(skip).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/#about\/details$/);
+  await expect(page.getByRole("dialog").getByRole("button", { name: "Cerrar" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(page).toHaveURL(/\/es$/);
+  await expect(skip).toBeFocused();
+});
+
+test("preserves the experience highlight when switching languages in the dialog", async ({ page }) => {
   await page.goto("/en#experience/1-1");
   const dialog = page.getByRole("dialog");
   const highlight = dialog.locator('[data-panel-anchor="experience/1-1"]');
   await expect(highlight).toBeFocused();
   const spanish = dialog.getByRole("link", { name: "ES · Español" });
   await expect(spanish).toHaveAttribute("href", "/es#experience/1-1");
-  await page.goto("/es#experience/1-1");
+  await spanish.press("Enter");
   await expect(page).toHaveURL(/\/es#experience\/1-1$/);
+  await expect(dialog).toHaveAccessibleName("Experiencia");
   await expect(highlight).toBeFocused();
   await expect(highlight).toBeInViewport();
 });

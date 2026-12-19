@@ -178,9 +178,21 @@ como control. Mantener las opciones normales en CI y en la medición de referenc
 
 - [x] Comparar las esperas de Chromium y Chrome instalado en Windows y registrar
       el efecto de la rasterización sin cambiar la escena.
+- [x] Revisar con axe en Chromium a 390 × 844 la entrada, los tres diálogos
+      y el modo lectura en ES y EN. No se detectaron infracciones automáticas
+      ni desbordamiento horizontal de la página en estos diez estados.
+- [x] Comprobar en builds locales la redirección a `/es`, las tarjetas de
+      ambos idiomas, los enlaces alternativos y las reglas de indexación en
+      producción y preview. La comprobación pública queda pendiente.
 - [ ] En Chrome de un iPhone físico, recorrer el callejón antes y después de
       abrir y cerrar cada diálogo. Confirmar que no quedan contornos en el HUD.
       Repetir con teclado y lector de pantalla para comprobar el retorno del foco.
+- [ ] Revisar la carga directa de `/es#about` en iOS. En WebKit de Windows,
+      un recorrido táctil no encontró la fachada visible tras volver de
+      Experiencia. Las dos repeticiones aisladas pasaron. Comprobar también
+      el acceso por Tab a «Saltar al contenido» con navegación de enlaces
+      habilitada. La prueba de WebKit en Windows enfoca el enlace directamente
+      porque Tab omite los enlaces incluso en una página HTML mínima.
 - [ ] Validar enlaces, tarjetas ES y EN y `noindex` en una preview. Comprobar
       las vistas previas públicas y la indexación tras un despliegue autorizado.
 
