@@ -1,5 +1,9 @@
 # Instrucciones del proyecto
 
+- Creá ramas con `feat/`, `fix/`, `refactor/`, `chore/`, `docs/`, `test/` o `ci/`. El agente puede ir después del tipo, como en `fix/claude/mobile-focus`. Conservá `main` como base. Husky valida creación, commit y destino del push. Limitá el formateo a los archivos preparados.
+- Mantené [README.md](README.md) y [README.en.md](README.en.md) sincronizados. Restaurá las skills con `npm run skills:install`. Usá UI Taste para revisar la interfaz. Presentá cada ajuste estético con su beneficio y esperá aprobación individual antes de aplicarlo.
+- Regenerá las tarjetas con `node scripts/capture-social.mjs` y verificá el idioma, los textos alternativos y las dimensiones en Open Graph y X.
+
 ## Stack y arranque
 
 - Usá Next.js App Router, React, TypeScript estricto, Tailwind CSS v4, GSAP, Node.js 24 y npm. Consultá [package.json](package.json), [package-lock.json](package-lock.json) y [.nvmrc](.nvmrc) para las versiones.
@@ -31,7 +35,7 @@
 - Usá el cruce de fachada para sincronizar el HUD con `data-lit-facade`, que controla el neón y los reflejos. En los huecos el HUD conserva la última fachada; en lectura o con diálogo abierto sigue el hash. No uses `data-active-stop` para encender los reflejos.
 - En pestañas ocultas, pausá la lluvia y quitá solo el callback del ticker de la escena, no el ticker global de GSAP. Al reanudar, sincronizá con el scroll real sin simular un paseo.
 - Animá solo `transform` y `opacity`. No uses `filter: blur()` sobre superficies grandes: el glow se pre-hornea o se resuelve con gradientes.
-- Acotá en tiempo real las animaciones cortas de UI, como la entrada de un diálogo: el *lag smoothing* de GSAP estira esos tweens cuando el hilo principal se frena.
+- Acotá en tiempo real las animaciones cortas de UI, como la entrada de un diálogo: el _lag smoothing_ de GSAP estira esos tweens cuando el hilo principal se frena.
 - La lógica de layout y progreso en `src/lib` debe ser pura y testeable, sin acceso al DOM dentro de la función.
 
 ## Escena y accesibilidad

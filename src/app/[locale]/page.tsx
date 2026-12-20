@@ -13,7 +13,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { description, headline, shareImageAlt } = dictionaries[locale];
   const title = `${name} · ${headline}`;
   const image = {
-    url: "/media/alley-social.png",
+    url: `/media/alley-social-${locale}.png`,
     alt: shareImageAlt,
     width: 1200,
     height: 630,
@@ -24,6 +24,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     metadataBase: siteUrl,
     title,
     description,
+    authors: [{ name }],
     alternates: { canonical: `/${locale}`, languages: languageUrls },
     robots: isPreview ? { index: false, follow: false } : { index: true, follow: true, "max-image-preview": "large" },
     openGraph: {
@@ -48,6 +49,8 @@ export default async function PortfolioPage({ params }: Props) {
     "@context": "https://schema.org",
     "@type": "ProfilePage",
     url: new URL(`/${locale}`, siteUrl).href,
+    name: `${name} · ${copy.headline}`,
+    description: copy.description,
     inLanguage: locale === "es" ? "es-AR" : "en",
     mainEntity: {
       "@type": "Person",
@@ -59,9 +62,12 @@ export default async function PortfolioPage({ params }: Props) {
   };
   return (
     <>
-      <script type="application/ld+json" dangerouslySetInnerHTML={{
-        __html: JSON.stringify(profile).replace(/</g, "\\u003c"),
-      }} />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify(profile).replace(/</g, "\\u003c"),
+        }}
+      />
       <Alley key={locale} locale={locale} copy={copy} year={new Date().getUTCFullYear()}>
         <Storefronts locale={locale} />
       </Alley>

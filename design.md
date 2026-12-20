@@ -1,5 +1,24 @@
 # Callejón de noche
 
+## Tarjetas sociales y revisión pendiente
+
+Las tarjetas de 1200 × 630 usan la entrada del callejón y el rol profesional
+en el idioma de cada ruta. El script de captura oculta los controles solo
+durante la captura. Revisá cada propuesta estética de UI Taste con el
+propietario antes de implementarla.
+
+Para la próxima iteración, partir de la interacción de `main` y probar en
+Chrome de iPhone 15 las tres fachadas. Revisar el contorno de Cerrar y el
+foco en los enlaces al volver a desplazarse. Comprobar que cada diálogo
+abra al primer toque y pueda cerrarse al menos tres veces seguidas. Estos
+dos últimos problemas se observaron en la preview de `c36effb`.
+
+Evaluar por separado que los botones se vean desde que cada fachada entra
+en pantalla, sin aparición repentina. Revisar la disponibilidad para toque
+y teclado de los controles que todavía están fuera de la vista.
+
+## Dirección visual
+
 Dirección visual vigente del portfolio. El approach anterior —el autocine— queda
 en stand by; su documentación sigue en [handoff-autocine-final](handoff-autocine-final/HANDOFF.md)
 y sus bocetos en [design](design) como historial de exploración.
@@ -43,7 +62,7 @@ Cada fachada es una sección del portfolio. El gato es el indicador de progreso.
   en iPhone 13 y Pixel 7 emulados en ambas orientaciones. El build local
   de producción alcanzó 87 en rendimiento para `/en` y 88 para `/es`, con
   100 en accesibilidad en ambas rutas (Lighthouse móvil; metas: 85 y 95).
-- **Fase 6 — implementada y verificada en CI.** Reproductor de *Gentle Pathways*,
+- **Fase 6 — implementada y verificada en CI.** Reproductor de _Gentle Pathways_,
   reflejos y detalles del gato ajustados e imagen social renovada. La entrega
   quedó integrada a `main` en el [PR #1](https://github.com/matiarias/portfolio-experimental/pull/1)
   (`610e8af`). El [CI del PR](https://github.com/matiarias/portfolio-experimental/actions/runs/45724629338)
@@ -71,7 +90,7 @@ Cada fachada es una sección del portfolio. El gato es el indicador de progreso.
   [guía de revisión manual](#revisión-manual-antes-de-vercel).
   No hay un teléfono físico disponible en la sesión de revisión, ni un
   entorno con VoiceOver o NVDA activo.
-- **Pista.** Se conserva *Gentle Pathways* por decisión del proyecto. El
+- **Pista.** Se conserva _Gentle Pathways_ por decisión del proyecto. El
   origen informado es un video público de YouTube; no consta la licencia
   de redistribución ni un crédito verificable.
 - **SEO y marca.** El favicon simplifica el rostro del gato: gris pizarra,
@@ -135,12 +154,12 @@ Nunca hacer merge a `main` sin un pedido explícito del usuario.
   visto de frente, no un corredor.
 - Paradas, de izquierda a derecha:
 
-| Parada | Fachada | Sección |
-| --- | --- | --- |
-| `entrance` | portón corredizo y cartel grande | portada: nombre y rol |
-| `about` | ramen shop con cortina noren y vapor | sobre mí |
-| `experience` | edificio de oficinas | experiencia |
-| `contact` | cabina telefónica y expendedora | contacto |
+| Parada       | Fachada                              | Sección               |
+| ------------ | ------------------------------------ | --------------------- |
+| `entrance`   | portón corredizo y cartel grande     | portada: nombre y rol |
+| `about`      | ramen shop con cortina noren y vapor | sobre mí              |
+| `experience` | edificio de oficinas                 | experiencia           |
+| `contact`    | cabina telefónica y expendedora      | contacto              |
 
 - La torre conserva sus ocho ventanas decorativas y el patrón de luces. Un
   único botón central abre la experiencia en una columna, del período más
@@ -158,7 +177,7 @@ Nunca hacer merge a `main` sin un pedido explícito del usuario.
   sin JS), cierra el contenido a la izquierda con un separador corto y
   ámbar suave (`#E8BA83`). El año UTC se calcula al generar el HTML y se
   renueva al volver a compilar.
-- *Gentle Pathways* usa un botón de reproducir/pausar junto a Modo lectura,
+- _Gentle Pathways_ usa un botón de reproducir/pausar junto a Modo lectura,
   en la segunda fila en móvil. El título aparece al sonar en escritorio.
   No hay descarga ni reproducción antes de pulsarlo. Sigue al abrir diálogos
   o cambiar de pestaña, sujeto al navegador. Se detiene al pulsar Pausa o al
@@ -174,20 +193,20 @@ Nunca hacer merge a `main` sin un pedido explícito del usuario.
 
 ## Paleta
 
-| Token | Valor | Uso |
-| --- | --- | --- |
-| `--ink` | `#05060f` | fondo profundo |
-| `--night-900` | `#0b1020` | cielo alto |
-| `--night-800` | `#121a2e` | edificios en sombra |
-| `--night-700` | `#1b2540` | superficies |
-| `--neon-magenta` | `#ff2e88` | acento primario |
-| `--neon-cyan` | `#22e0ff` | acento secundario |
-| `--neon-amber` | `#ffb347` | luz cálida y portada |
-| `--neon-jade` | `#83edc3` | cabina y reflejos de contacto |
-| `--neon-violet` | `#8b5cf6` | acento terciario |
-| `--paper` | `#fff4e6` | texto principal |
-| `--muted` | `#9aa6bd` | texto secundario |
-| `--ground` | `#0a0d18` | asfalto mojado |
+| Token            | Valor     | Uso                           |
+| ---------------- | --------- | ----------------------------- |
+| `--ink`          | `#05060f` | fondo profundo                |
+| `--night-900`    | `#0b1020` | cielo alto                    |
+| `--night-800`    | `#121a2e` | edificios en sombra           |
+| `--night-700`    | `#1b2540` | superficies                   |
+| `--neon-magenta` | `#ff2e88` | acento primario               |
+| `--neon-cyan`    | `#22e0ff` | acento secundario             |
+| `--neon-amber`   | `#ffb347` | luz cálida y portada          |
+| `--neon-jade`    | `#83edc3` | cabina y reflejos de contacto |
+| `--neon-violet`  | `#8b5cf6` | acento terciario              |
+| `--paper`        | `#fff4e6` | texto principal               |
+| `--muted`        | `#9aa6bd` | texto secundario              |
+| `--ground`       | `#0a0d18` | asfalto mojado                |
 
 Cada fachada tiene un neón dominante asignado en
 [scene.ts](src/content/scene.ts). El resto de la escena se mantiene en índigo
@@ -259,7 +278,7 @@ tarjetas de Contacto y el modal de Experiencia mantiene su cian.
   disparador, sin cargar Flip. Sin disparador visible, se usa una entrada
   breve por escala y opacidad. La entrada se acota a 400 ms de tiempo real:
   si el hilo principal se frena, el panel termina de entrar en lugar de
-  arrastrarse por el *lag smoothing* de GSAP.
+  arrastrarse por el _lag smoothing_ de GSAP.
 - Los paneles se mantienen centrados. Si el contenido no cabe, solo se
   desplaza su cuerpo; los controles de idioma y cierre quedan a la vista.
 
@@ -271,14 +290,14 @@ fachada y siguen disponibles hasta que sale. Los botones recortados por el
 viewport quedan fuera de la interacción y del orden de teclado. El gato
 responde al movimiento y se puede acariciar.
 
-| Momento | Respuesta |
-| --- | --- |
-| Scroll | La calle se desplaza, el gato camina y los carteles se encienden al llegar |
-| Clic, toque o teclado en el ramen o la cabina | Se abre el panel de bio o contacto |
-| Clic, toque o teclado en «Ver experiencia» | Se abre toda la trayectoria, con scroll dentro del modal |
-| Cursor cerca del gato | Las pupilas lo siguen |
-| Clic, toque o teclado sobre el gato | Se acurruca; el ronroneo queda para la fase de audio |
-| Pausa en la calle | Se sienta y, tras unos 8 segundos de inactividad, se duerme |
+| Momento                                       | Respuesta                                                                  |
+| --------------------------------------------- | -------------------------------------------------------------------------- |
+| Scroll                                        | La calle se desplaza, el gato camina y los carteles se encienden al llegar |
+| Clic, toque o teclado en el ramen o la cabina | Se abre el panel de bio o contacto                                         |
+| Clic, toque o teclado en «Ver experiencia»    | Se abre toda la trayectoria, con scroll dentro del modal                   |
+| Cursor cerca del gato                         | Las pupilas lo siguen                                                      |
+| Clic, toque o teclado sobre el gato           | Se acurruca; el ronroneo queda para la fase de audio                       |
+| Pausa en la calle                             | Se sienta y, tras unos 8 segundos de inactividad, se duerme                |
 
 En móvil no hay hover: cada interacción se resuelve con tap y los targets tienen
 al menos 44×44 px. El gesto vertical sigue desplazando la página; no se secuestra
@@ -315,5 +334,5 @@ el control del patrón de luces de la fachada.
 - Un quinto local o una sección nueva.
 - 3D real, WebGL o three.js.
 - Tema claro.
-- Cambiar la pista del callejón, *Gentle Pathways*.
+- Cambiar la pista del callejón, _Gentle Pathways_.
 - Retirar o mover el material histórico del autocine como parte de la Fase 6.
