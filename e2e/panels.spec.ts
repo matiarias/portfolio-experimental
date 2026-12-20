@@ -31,7 +31,7 @@ test("preserves the experience highlight in the localized deep link", async ({ p
 test.describe("mobile", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
 
-  test("keeps Close focused without a touch ring across repeated visits", async ({ page }) => {
+  test("keeps opening and closing each facade without a touch focus ring", async ({ page }) => {
     await page.goto("/es");
     await expect(page.locator(".band-street")).toHaveAttribute("style", /transform/);
     const dialog = page.getByRole("dialog");
@@ -39,15 +39,36 @@ test.describe("mobile", () => {
     for (const stop of ["contact", "about", "experience"]) {
       await page.locator(`.hud-nav a[href="#${stop}"]`).tap();
       const trigger = page.locator(`[data-stop="${stop}"] .facade-plaque`);
-      for (let visit = 0; visit < 3; visit++) {
-        await trigger.tap();
+      await expect(trigger).toBeEnabled();
+      await expect(trigger).toBeInViewport({ ratio: 0.999 });
+      for (let visit = 0; visit < 6; visit++) {
+        // Tap the coordinates directly so Playwright cannot wait for the
+        // storefront button to recover before delivering the next touch.
+        const rect = await trigger.boundingBox();
+        if (!rect) throw new Error(`Missing facade button for ${stop}`);
+        await page.touchscreen.tap(rect.x + rect.width / 2, rect.y + rect.height / 2);
+        await expect(page).toHaveURL("/es#" + stop + "/details");
         await expect(close).toBeFocused();
         await expect(close).toHaveCSS("outline-style", "none");
         await close.tap();
         await expect(dialog).toBeHidden();
         await expect(page).toHaveURL("/es#" + stop);
+        await expect(trigger).toHaveCSS("outline-style", "none");
       }
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await expect(page.locator("#alley-stage")).toHaveAttribute("data-lit-facade", "entrance");
+      const hudLink = page.locator(`.hud-nav a[href="#${stop}"]`);
+      await expect(hudLink).toHaveCSS("outline-style", "none");
     }
+    await page.locator('.hud-nav a[href="#experience"]').tap();
+    const experience = page.getByRole("button", { name: "Ver experiencia" });
+    await experience.tap();
+    await expect(close).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(close).not.toBeFocused();
+    await page.keyboard.press("Shift+Tab");
+    await expect(close).toBeFocused();
+    await expect(close).toHaveCSS("outline-style", "solid");
   });
 
   test("navigates to the Experience facade and opens it by touch", async ({ page }) => {
@@ -62,7 +83,10 @@ test.describe("mobile", () => {
     expect(hint.y + hint.height).toBeLessThan(signature.y);
     await nav.getByRole("link", { name: "Experiencia", exact: true }).tap();
     await expect(page.locator("#alley-stage")).toHaveAttribute("data-lit-facade", "experience");
-    await expect(nav.getByRole("link", { name: "Experiencia", exact: true })).toHaveAttribute("aria-current", "location");
+    await expect(nav.getByRole("link", { name: "Experiencia", exact: true })).toHaveAttribute(
+      "aria-current",
+      "location",
+    );
     const trigger = page.getByRole("button", { name: "Ver experiencia" });
     await expect(trigger).toBeInViewport({ ratio: 0.99 });
     await trigger.tap();

@@ -71,6 +71,10 @@ a {
   outline-offset: 3px;
 }
 
+body[data-touch-navigation] :is(.chapter-close, .facade-plaque, .hud-nav a):focus-visible {
+  outline-style: none;
+}
+
 ::selection {
   background: color-mix(in srgb, var(--neon-magenta) 40%, transparent);
   color: var(--paper);
@@ -297,10 +301,18 @@ a {
   --street-light: transparent;
 }
 
-[data-lit-facade="entrance"] .alley-stage-viewport { --street-light: var(--neon-amber); }
-[data-lit-facade="about"] .alley-stage-viewport { --street-light: var(--neon-magenta); }
-[data-lit-facade="experience"] .alley-stage-viewport { --street-light: var(--neon-cyan); }
-[data-lit-facade="contact"] .alley-stage-viewport { --street-light: var(--neon-jade); }
+[data-lit-facade="entrance"] .alley-stage-viewport {
+  --street-light: var(--neon-amber);
+}
+[data-lit-facade="about"] .alley-stage-viewport {
+  --street-light: var(--neon-magenta);
+}
+[data-lit-facade="experience"] .alley-stage-viewport {
+  --street-light: var(--neon-cyan);
+}
+[data-lit-facade="contact"] .alley-stage-viewport {
+  --street-light: var(--neon-jade);
+}
 
 .overhead-wires {
   position: absolute;
@@ -418,8 +430,10 @@ a {
   position: absolute;
   inset: 0;
   background:
-    radial-gradient(ellipse at 38% 0%, color-mix(in srgb, var(--street-light) 30%, transparent), transparent 68%) center top / 100% 72% no-repeat,
-    radial-gradient(ellipse at 49% 42%, color-mix(in srgb, var(--street-light) 16%, transparent), transparent 70%) 58% 54% / 44% 45% no-repeat,
+    radial-gradient(ellipse at 38% 0%, color-mix(in srgb, var(--street-light) 30%, transparent), transparent 68%) center
+      top / 100% 72% no-repeat,
+    radial-gradient(ellipse at 49% 42%, color-mix(in srgb, var(--street-light) 16%, transparent), transparent 70%) 58%
+      54% / 44% 45% no-repeat,
     radial-gradient(ellipse, rgb(147 164 235 / 12%), transparent 72%) 11% 79% / 47% 15% no-repeat;
   mask-image: repeating-linear-gradient(3deg, #000 0 1px, #0005 1px 4px, #0009 4px 7px, #000 7px 9px);
 }
@@ -469,7 +483,9 @@ a {
 }
 
 @keyframes alley-rainfall {
-  to { transform: translateY(260px); }
+  to {
+    transform: translateY(260px);
+  }
 }
 
 /* ---------------------------------------------------------------------------
@@ -529,7 +545,9 @@ a {
   font-weight: 650;
   white-space: nowrap;
   transform: translate(-50%, -50%);
-  box-shadow: 0 3px 0 #090b16, 0 0 16px color-mix(in srgb, var(--neon) 26%, transparent);
+  box-shadow:
+    0 3px 0 #090b16,
+    0 0 16px color-mix(in srgb, var(--neon) 26%, transparent);
 }
 
 [data-stop="contact"] .facade-plaque {
@@ -577,9 +595,15 @@ a {
   background: rgb(5 8 19 / 79%);
 }
 
-.chapter-dialog[data-tone="about"] { --chapter-accent: #ff8ebd; }
-.chapter-dialog[data-tone="experience"] { --chapter-accent: #90f0ff; }
-.chapter-dialog[data-tone="contact"] { --chapter-accent: #83edc3; }
+.chapter-dialog[data-tone="about"] {
+  --chapter-accent: #ff8ebd;
+}
+.chapter-dialog[data-tone="experience"] {
+  --chapter-accent: #90f0ff;
+}
+.chapter-dialog[data-tone="contact"] {
+  --chapter-accent: #83edc3;
+}
 
 .chapter-dialog[data-tone="contact"] :focus-visible {
   outline-color: var(--chapter-accent);
@@ -746,8 +770,7 @@ a {
   border-inline-start: 1px solid var(--sign-border);
   background-color: var(--sign-plate);
   background-image:
-    var(--sign-glass),
-    linear-gradient(180deg, var(--sign-sheen), transparent 16%, transparent 78%, rgb(0 0 0 / 55%)),
+    var(--sign-glass), linear-gradient(180deg, var(--sign-sheen), transparent 16%, transparent 78%, rgb(0 0 0 / 55%)),
     repeating-linear-gradient(92deg, var(--sign-line) 0 1px, transparent 1px 3px);
   box-shadow:
     inset 0 1px 0 rgb(255 255 255 / 9%),
@@ -1342,7 +1365,9 @@ a {
   border-inline-start: 3px solid var(--contact-light);
   border-radius: 2px;
   background-image: linear-gradient(180deg, #9be9d317, transparent 30%);
-  box-shadow: inset 0 0 0 2px #09272c, 0 3px 0 #0a2227;
+  box-shadow:
+    inset 0 0 0 2px #09272c,
+    0 3px 0 #0a2227;
 }
 
 .credits[data-variant="booth"] a::before {
@@ -1456,7 +1481,11 @@ a {
   }
 
   .street-reflection {
-    background: radial-gradient(ellipse at 45% 0%, color-mix(in srgb, var(--street-light) 25%, transparent), transparent 65%);
+    background: radial-gradient(
+      ellipse at 45% 0%,
+      color-mix(in srgb, var(--street-light) 25%, transparent),
+      transparent 65%
+    );
     mask-image: none;
   }
 

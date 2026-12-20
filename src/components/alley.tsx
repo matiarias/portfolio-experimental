@@ -17,7 +17,12 @@ import ReadingMode from "./reading-mode";
 import { focusStopLink, SceneActions } from "./scene/scene-actions";
 import Stage from "./scene/stage";
 
-export default function Alley({ locale, copy, year, children }: {
+export default function Alley({
+  locale,
+  copy,
+  year,
+  children,
+}: {
   locale: Locale;
   copy: Dictionary;
   year: number;
@@ -32,12 +37,16 @@ export default function Alley({ locale, copy, year, children }: {
   const activeStop = stopFromHash(hash) ?? "entrance";
   const panelHash = panelFromLocation(hash);
   const suffix = panelHash ?? (activeStop === "entrance" ? "" : `#${activeStop}`);
-  const panelTone = panelHash?.startsWith("#experience/") ? "experience" : panelHash === "#contact/details" ? "contact" : "about";
+  const panelTone = panelHash?.startsWith("#experience/")
+    ? "experience"
+    : panelHash === "#contact/details"
+      ? "contact"
+      : "about";
   const [facade, setFacade] = useState<{ visible: StopId | null; last: StopId | null }>({
     visible: "entrance",
     last: null,
   });
-  const hudStop = reading || panelHash ? activeStop : facade.last ?? activeStop;
+  const hudStop = reading || panelHash ? activeStop : (facade.last ?? activeStop);
   const panelOrigin = useRef<PanelOrigin | null>(null);
   const previousPanel = useRef<PanelHash | null>(null);
   const panelEntry = `${locale}:${useId()}`;
@@ -46,6 +55,33 @@ export default function Alley({ locale, copy, year, children }: {
   const activeStopRef = useRef(activeStop);
   const mounted = useRef(false);
   const previousReading = useRef(reading);
+
+  useEffect(() => {
+    // Some browsers expose the touch click as a MouseEvent.
+    let touchPointer = false;
+    const onPointerDown = (event: PointerEvent) => {
+      touchPointer = event.pointerType === "touch";
+    };
+    const reset = () => {
+      touchPointer = false;
+      document.body.removeAttribute("data-touch-navigation");
+    };
+    const onClick = (event: MouseEvent) => {
+      const touch = ("pointerType" in event && event.pointerType === "touch") || (event.detail > 0 && touchPointer);
+      touchPointer = false;
+      // Apply the visual state only once the browser has dispatched the click.
+      document.body.toggleAttribute("data-touch-navigation", touch);
+    };
+    document.addEventListener("pointerdown", onPointerDown, true);
+    document.addEventListener("click", onClick, true);
+    document.addEventListener("keydown", reset, true);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown, true);
+      document.removeEventListener("click", onClick, true);
+      document.removeEventListener("keydown", reset, true);
+      reset();
+    };
+  }, []);
 
   useEffect(() => {
     activeStopRef.current = activeStop;
@@ -88,8 +124,7 @@ export default function Alley({ locale, copy, year, children }: {
     // Un detalle como `#experience/<id>` resuelve a la misma parada: no lo pisamos.
     if (currentStop === stop && window.location.hash) return;
 
-    const nextUrl =
-      stop === "entrance" ? window.location.pathname : `${window.location.pathname}#${stop}`;
+    const nextUrl = stop === "entrance" ? window.location.pathname : `${window.location.pathname}#${stop}`;
     const currentUrl = `${window.location.pathname}${window.location.hash}`;
     if (nextUrl === currentUrl) return;
 
@@ -156,7 +191,12 @@ export default function Alley({ locale, copy, year, children }: {
     const frame = window.requestAnimationFrame(() => {
       if (document.activeElement !== document.body) return;
       const origin = panelOrigin.current;
-      if (origin?.hash === closed && origin.trigger.isConnected && !origin.trigger.matches(":disabled") && origin.trigger.getClientRects().length) {
+      if (
+        origin?.hash === closed &&
+        origin.trigger.isConnected &&
+        !origin.trigger.matches(":disabled") &&
+        origin.trigger.getClientRects().length
+      ) {
         origin.trigger.focus({ preventScroll: true });
       } else {
         focusStopLink(activeStop);
@@ -165,18 +205,21 @@ export default function Alley({ locale, copy, year, children }: {
     return () => window.cancelAnimationFrame(frame);
   }, [activeStop, panelHash, reading]);
 
-  const openPanel = useCallback((next: PanelHash, trigger: HTMLElement, jumpToStop = false) => {
-    const stop = stopFromHash(next);
-    if (!stop || reading || window.location.hash === next) return;
-    if (document.activeElement !== trigger) trigger.focus({ preventScroll: true });
-    panelOrigin.current = { hash: next, trigger };
-    const previousStop = stopFromHash(window.location.hash);
-    // An early click belongs to the visible facade even if the HUD hash hasn't caught up.
-    if (!jumpToStop && stop !== previousStop) window.history.replaceState(null, "", `#${stop}`);
-    window.history.pushState({ alleyPanel: panelEntry }, "", next);
-    if (jumpToStop) scrollToStop(stop);
-    notifyHashChange();
-  }, [panelEntry, reading, scrollToStop]);
+  const openPanel = useCallback(
+    (next: PanelHash, trigger: HTMLElement, jumpToStop = false) => {
+      const stop = stopFromHash(next);
+      if (!stop || reading || window.location.hash === next) return;
+      if (document.activeElement !== trigger) trigger.focus({ preventScroll: true });
+      panelOrigin.current = { hash: next, trigger };
+      const previousStop = stopFromHash(window.location.hash);
+      // An early click belongs to the visible facade even if the HUD hash hasn't caught up.
+      if (!jumpToStop && stop !== previousStop) window.history.replaceState(null, "", `#${stop}`);
+      window.history.pushState({ alleyPanel: panelEntry }, "", next);
+      if (jumpToStop) scrollToStop(stop);
+      notifyHashChange();
+    },
+    [panelEntry, reading, scrollToStop],
+  );
 
   function dismissPanel(dismissed: PanelHash) {
     // `close` also fires after Back or a manual hash change; don't undo them.
@@ -258,11 +301,17 @@ export default function Alley({ locale, copy, year, children }: {
               originRef={panelOrigin}
               onDismiss={dismissPanel}
             >
-              {panelHash && (panelTone === "experience" ? (
-                <ExperienceDetails copy={copy} inDialog />
-              ) : panelTone === "contact" ? (
-                <><p className="chapter-project-copy">{copy.contactIntro}</p><ContactLinks variant="booth" /></>
-              ) : <AboutDetails copy={copy} />)}
+              {panelHash &&
+                (panelTone === "experience" ? (
+                  <ExperienceDetails copy={copy} inDialog />
+                ) : panelTone === "contact" ? (
+                  <>
+                    <p className="chapter-project-copy">{copy.contactIntro}</p>
+                    <ContactLinks variant="booth" />
+                  </>
+                ) : (
+                  <AboutDetails copy={copy} />
+                ))}
             </PanelSurface>
           </>
         )}
