@@ -17,12 +17,7 @@ import ReadingMode from "./reading-mode";
 import { focusStopLink, SceneActions } from "./scene/scene-actions";
 import Stage from "./scene/stage";
 
-export default function Alley({
-  locale,
-  copy,
-  year,
-  children,
-}: {
+export default function Alley({ locale, copy, year, children }: {
   locale: Locale;
   copy: Dictionary;
   year: number;
@@ -35,36 +30,15 @@ export default function Alley({
   // La URL conserva la parada navegable; el HUD sigue la fachada en escena.
   const hash = useHash();
   const activeStop = stopFromHash(hash) ?? "entrance";
-  const panelHash = panelFromLocation(hash, copy.experience);
+  const panelHash = panelFromLocation(hash);
   const suffix = panelHash ?? (activeStop === "entrance" ? "" : `#${activeStop}`);
-  const panelTone = panelHash?.startsWith("#experience/")
-    ? "experience"
-    : panelHash === "#contact/details"
-      ? "contact"
-      : "about";
+  const panelTone = panelHash?.startsWith("#experience/") ? "experience" : panelHash === "#contact/details" ? "contact" : "about";
   const [facade, setFacade] = useState<{ visible: StopId | null; last: StopId | null }>({
     visible: "entrance",
     last: null,
   });
-  const hudStop = reading || panelHash ? activeStop : (facade.last ?? activeStop);
+  const hudStop = reading || panelHash ? activeStop : facade.last ?? activeStop;
   const panelOrigin = useRef<PanelOrigin | null>(null);
-  const touch = useRef(false);
-
-  useEffect(() => {
-    const pointer = (event: PointerEvent) => {
-      touch.current = event.pointerType === "touch";
-    };
-    const keyboard = () => {
-      touch.current = false;
-    };
-    window.addEventListener("pointerdown", pointer, true);
-    window.addEventListener("keydown", keyboard, true);
-    return () => {
-      window.removeEventListener("pointerdown", pointer, true);
-      window.removeEventListener("keydown", keyboard, true);
-    };
-  }, []);
-
   const previousPanel = useRef<PanelHash | null>(null);
   const panelEntry = `${locale}:${useId()}`;
 
@@ -90,7 +64,7 @@ export default function Alley({
           if (moveFocus) document.querySelector<HTMLElement>(".reading-name")?.focus({ preventScroll: true });
           return;
         }
-        const detail = panelFromLocation(window.location.hash, copy.experience);
+        const detail = panelFromLocation(window.location.hash);
         const detailId = detail && stopFromHash(detail) === stop ? detail.slice(1) : undefined;
         const target = detailId ?? (moveFocus ? `${stop}/details` : stop);
         const element = document.getElementById(target);
@@ -106,7 +80,7 @@ export default function Alley({
       const progress = stop === "entrance" ? 0 : progressForStop(stop);
       window.scrollTo({ top: top + progress * travel, behavior: "auto" });
     },
-    [reading, copy.experience],
+    [reading],
   );
 
   const writeHash = useCallback((stop: StopId, mode: "push" | "replace") => {
@@ -114,7 +88,8 @@ export default function Alley({
     // Un detalle como `#experience/<id>` resuelve a la misma parada: no lo pisamos.
     if (currentStop === stop && window.location.hash) return;
 
-    const nextUrl = stop === "entrance" ? window.location.pathname : `${window.location.pathname}#${stop}`;
+    const nextUrl =
+      stop === "entrance" ? window.location.pathname : `${window.location.pathname}#${stop}`;
     const currentUrl = `${window.location.pathname}${window.location.hash}`;
     if (nextUrl === currentUrl) return;
 
@@ -132,28 +107,18 @@ export default function Alley({
 
   const handleStopChange = useCallback(
     (stop: StopId) => {
-      if (panelFromLocation(window.location.hash, copy.experience)) return;
+      if (panelFromLocation(window.location.hash)) return;
       writeHash(stop, "replace");
     },
-    [writeHash, copy.experience],
+    [writeHash],
   );
 
-  const releaseHotspotFocus = useCallback((stop: StopId, control: HTMLElement) => {
-    // Native dialog restoration can occur after the hash has already changed.
-    if (touch.current) control.blur();
-    else focusStopLink(stop);
+  const handleFacadeChange = useCallback((next: StopId | null) => {
+    const previous = document.activeElement?.closest(".scene-hotspots")?.closest<HTMLElement>("[data-stop]");
+    const stop = previous ? stopFromHash(`#${previous.dataset.stop}`) : null;
+    if (stop && stop !== next) focusStopLink(stop);
+    setFacade((previous) => ({ visible: next, last: next ?? previous.last }));
   }, []);
-
-  const handleFacadeChange = useCallback(
-    (next: StopId | null) => {
-      const control = document.activeElement;
-      const previous = control?.closest(".scene-hotspots")?.closest<HTMLElement>("[data-stop]");
-      const stop = previous ? stopFromHash(`#${previous.dataset.stop}`) : null;
-      if (stop && stop !== next && control instanceof HTMLElement) releaseHotspotFocus(stop, control);
-      setFacade((previous) => ({ visible: next, last: next ?? previous.last }));
-    },
-    [releaseHotspotFocus],
-  );
 
   useEffect(() => {
     const hashStop = stopFromHash(window.location.hash);
@@ -189,19 +154,9 @@ export default function Alley({
     if (!closed || panelHash || reading) return;
     // Fragment history traversal can clear the focus restored by the native dialog.
     const frame = window.requestAnimationFrame(() => {
-      const origin = panelOrigin.current;
-      // Touch scrolling must not carry restored focus into the HUD.
-      if (touch.current) {
-        if (origin?.trigger === document.activeElement) origin.trigger.blur();
-        return;
-      }
       if (document.activeElement !== document.body) return;
-      if (
-        origin?.hash === closed &&
-        origin.trigger.isConnected &&
-        !origin.trigger.matches(":disabled") &&
-        origin.trigger.getClientRects().length
-      ) {
+      const origin = panelOrigin.current;
+      if (origin?.hash === closed && origin.trigger.isConnected && !origin.trigger.matches(":disabled") && origin.trigger.getClientRects().length) {
         origin.trigger.focus({ preventScroll: true });
       } else {
         focusStopLink(activeStop);
@@ -210,21 +165,18 @@ export default function Alley({
     return () => window.cancelAnimationFrame(frame);
   }, [activeStop, panelHash, reading]);
 
-  const openPanel = useCallback(
-    (next: PanelHash, trigger: HTMLElement, jumpToStop = false) => {
-      const stop = stopFromHash(next);
-      if (!stop || reading || window.location.hash === next) return;
-      if (!touch.current && document.activeElement !== trigger) trigger.focus({ preventScroll: true });
-      panelOrigin.current = { hash: next, trigger, touch: touch.current };
-      const previousStop = stopFromHash(window.location.hash);
-      // An early click belongs to the visible facade even if the HUD hash hasn't caught up.
-      if (!jumpToStop && stop !== previousStop) window.history.replaceState(null, "", `#${stop}`);
-      window.history.pushState({ alleyPanel: panelEntry }, "", next);
-      if (jumpToStop) scrollToStop(stop);
-      notifyHashChange();
-    },
-    [panelEntry, reading, scrollToStop],
-  );
+  const openPanel = useCallback((next: PanelHash, trigger: HTMLElement, jumpToStop = false) => {
+    const stop = stopFromHash(next);
+    if (!stop || reading || window.location.hash === next) return;
+    if (document.activeElement !== trigger) trigger.focus({ preventScroll: true });
+    panelOrigin.current = { hash: next, trigger };
+    const previousStop = stopFromHash(window.location.hash);
+    // An early click belongs to the visible facade even if the HUD hash hasn't caught up.
+    if (!jumpToStop && stop !== previousStop) window.history.replaceState(null, "", `#${stop}`);
+    window.history.pushState({ alleyPanel: panelEntry }, "", next);
+    if (jumpToStop) scrollToStop(stop);
+    notifyHashChange();
+  }, [panelEntry, reading, scrollToStop]);
 
   function dismissPanel(dismissed: PanelHash) {
     // `close` also fires after Back or a manual hash change; don't undo them.
@@ -280,7 +232,7 @@ export default function Alley({
         ) : (
           <>
             <h1 className="scene-heading sr-only">{name}</h1>
-            <SceneActions.Provider value={{ availableStop: facade.visible, open: openPanel, releaseHotspotFocus }}>
+            <SceneActions.Provider value={{ availableStop: facade.visible, open: openPanel }}>
               <Stage
                 scrollHint={copy.scrollHint}
                 petLabel={copy.petCat}
@@ -306,17 +258,11 @@ export default function Alley({
               originRef={panelOrigin}
               onDismiss={dismissPanel}
             >
-              {panelHash &&
-                (panelTone === "experience" ? (
-                  <ExperienceDetails copy={copy} inDialog />
-                ) : panelTone === "contact" ? (
-                  <>
-                    <p className="chapter-project-copy">{copy.contactIntro}</p>
-                    <ContactLinks variant="booth" />
-                  </>
-                ) : (
-                  <AboutDetails copy={copy} />
-                ))}
+              {panelHash && (panelTone === "experience" ? (
+                <ExperienceDetails copy={copy} inDialog />
+              ) : panelTone === "contact" ? (
+                <><p className="chapter-project-copy">{copy.contactIntro}</p><ContactLinks variant="booth" /></>
+              ) : <AboutDetails copy={copy} />)}
             </PanelSurface>
           </>
         )}

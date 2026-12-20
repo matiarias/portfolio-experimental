@@ -1,9 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { dictionaries } from "@/content/portfolio";
-import { panelFromLocation as resolvePanel, projectHash, stopFromHash } from "./alley-location";
+import { panelFromLocation, projectHash, stopFromHash } from "./alley-location";
 
-describe.each(["en", "es"] as const)("alley fragments (%s)", (locale) => {
-  const panelFromLocation = (hash: string) => resolvePanel(hash, dictionaries[locale].experience);
+describe("alley fragments", () => {
   it("keeps the original chapter hashes as stops, not panels", () => {
     for (const hash of ["#about", "#experience", "#contact"]) {
       expect(stopFromHash(hash)).toBe(hash.slice(1));
@@ -23,13 +21,7 @@ describe.each(["en", "es"] as const)("alley fragments (%s)", (locale) => {
   });
 
   it("lands on Experience without a dialog for an unknown project", () => {
-    for (const hash of [
-      "#experience/",
-      "#experience/0-9",
-      "#experience/00-1",
-      "#experience/1-3",
-      "#experience/0-2/extra",
-    ]) {
+    for (const hash of ["#experience/", "#experience/0-9", "#experience/0-2/extra"]) {
       expect(stopFromHash(hash)).toBe("experience");
       expect(panelFromLocation(hash)).toBeNull();
     }
