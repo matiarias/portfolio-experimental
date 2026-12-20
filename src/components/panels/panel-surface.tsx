@@ -27,6 +27,30 @@ export default function PanelSurface({
   const titleId = useId();
 
   useEffect(() => {
+    const button = closeRef.current;
+    if (!button) return;
+
+    // Keep native focus on Close. Only suppress the initial ring for a touch on a facade.
+    const reset = () => button.style.removeProperty("outline-style");
+    const onPointerDown = (event: PointerEvent) => {
+      if (dialogRef.current?.open) return;
+      if (event.pointerType === "touch" && event.target instanceof Element && event.target.closest(".facade-plaque")) {
+        button.style.outlineStyle = "none";
+      } else {
+        reset();
+      }
+    };
+    document.addEventListener("pointerdown", onPointerDown, true);
+    document.addEventListener("keydown", reset, true);
+    button.addEventListener("blur", reset);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown, true);
+      document.removeEventListener("keydown", reset, true);
+      button.removeEventListener("blur", reset);
+    };
+  }, []);
+
+  useEffect(() => {
     const dialog = dialogRef.current;
     const body = bodyRef.current;
     if (!dialog || !body) return;

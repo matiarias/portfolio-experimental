@@ -17,6 +17,11 @@ Evaluar por separado que los botones se vean desde que cada fachada entra
 en pantalla, sin aparición repentina. Revisar la disponibilidad para toque
 y teclado de los controles que todavía están fuera de la vista.
 
+Revisar la primera apertura entrecortada de Contacto en iPhone 15. Desde una
+carga nueva, comparar la primera apertura con la segunda y la tercera.
+Repetir con Sobre mí y Experiencia como primer diálogo para distinguir un
+problema de Contacto de un coste común al primer montaje.
+
 ## Dirección visual
 
 Dirección visual vigente del portfolio. El approach anterior —el autocine— queda

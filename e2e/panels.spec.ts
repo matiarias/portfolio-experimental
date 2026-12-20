@@ -8,6 +8,7 @@ test("opens Experience with the keyboard and restores focus on Escape", async ({
   await expect(dialog).toBeVisible();
   await expect(page).toHaveURL(/#experience\/details$/);
   await expect(dialog.getByRole("button", { name: "Close" })).toBeFocused();
+  await expect(dialog.getByRole("button", { name: "Close" })).toHaveCSS("outline-style", "solid");
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
   await expect(page).toHaveURL(/#experience$/);
@@ -29,6 +30,25 @@ test("preserves the experience highlight in the localized deep link", async ({ p
 
 test.describe("mobile", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
+
+  test("keeps Close focused without a touch ring across repeated visits", async ({ page }) => {
+    await page.goto("/es");
+    await expect(page.locator(".band-street")).toHaveAttribute("style", /transform/);
+    const dialog = page.getByRole("dialog");
+    const close = dialog.getByRole("button", { name: "Cerrar" });
+    for (const stop of ["contact", "about", "experience"]) {
+      await page.locator(`.hud-nav a[href="#${stop}"]`).tap();
+      const trigger = page.locator(`[data-stop="${stop}"] .facade-plaque`);
+      for (let visit = 0; visit < 3; visit++) {
+        await trigger.tap();
+        await expect(close).toBeFocused();
+        await expect(close).toHaveCSS("outline-style", "none");
+        await close.tap();
+        await expect(dialog).toBeHidden();
+        await expect(page).toHaveURL("/es#" + stop);
+      }
+    }
+  });
 
   test("navigates to the Experience facade and opens it by touch", async ({ page }) => {
     await page.goto("/es");
