@@ -51,6 +51,35 @@ test("preserves the experience highlight when switching languages in the dialog"
 test.describe("mobile", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
 
+  test("opens each facade on the first tap even when the browser omits click", async ({ page }) => {
+    await page.goto("/es");
+    await expect(page.locator(".band-street")).toHaveAttribute("style", /transform/);
+    await page.evaluate(() => {
+      document.addEventListener(
+        "click",
+        (event) => {
+          if (event.target instanceof Element && event.target.closest(".facade-plaque")) {
+            event.stopImmediatePropagation();
+          }
+        },
+        true,
+      );
+    });
+    for (const stop of ["about", "experience", "contact"]) {
+      await page.locator(`.hud-nav a[href="#${stop}"]`).tap();
+      const button = page.locator(`[data-stop="${stop}"] .facade-plaque`);
+      await expect(button).toBeInViewport({ ratio: 0.999 });
+      const rect = await button.boundingBox();
+      if (!rect) throw new Error("Missing facade button");
+      await page.touchscreen.tap(rect.x + rect.width / 2, rect.y + rect.height / 2);
+      await expect(page.getByRole("dialog")).toBeVisible();
+      await expect(page.locator(".chapter-title")).toBeFocused();
+      await expect(page).toHaveURL("/es#" + stop + "/details");
+      await page.locator(".chapter-close").tap();
+      await expect(page).toHaveURL("/es#" + stop);
+    }
+  });
+
   test("touch dialogs leave no focus ring on Close or the previous chapter", async ({ page }) => {
     for (const [locale, stop] of [
       ["es", "contact"],

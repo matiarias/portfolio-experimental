@@ -189,9 +189,13 @@ como control. Mantener las opciones normales en CI y en la medición de referenc
 - [x] Comprobar en builds locales la redirección a `/es`, las tarjetas de
       ambos idiomas, los enlaces alternativos y las reglas de indexación en
       producción y preview. La comprobación pública queda pendiente.
-- [ ] En Chrome de un iPhone físico, recorrer el callejón antes y después de
-      abrir y cerrar cada diálogo. Confirmar que no quedan contornos en el HUD.
-      Repetir con teclado y lector de pantalla para comprobar el retorno del foco.
+- [x] En iPhone 15, el propietario confirmó que al abrir y cerrar los tres
+      diálogos desaparecieron los contornos en Cerrar y en los enlaces del HUD.
+- [ ] Repetir en iPhone 15 la apertura al primer toque al llegar con scroll
+      y desde el HUD. El botón se habilita al entrar completamente en vista
+      y reconoce el toque al soltar dentro del control. Verificar también que
+      arrastrar sobre el cartel permita seguir caminando y que un solo cierre
+      vuelva a la fachada. Probar teclado y lector de pantalla.
 - [ ] Revisar la carga directa de `/es#about` en iOS. En WebKit de Windows,
       un recorrido táctil no encontró la fachada visible tras volver de
       Experiencia. Las dos repeticiones aisladas pasaron. Comprobar también
