@@ -7,15 +7,80 @@ en el idioma de cada ruta. El script de captura oculta los controles solo
 durante la captura. Revisá cada propuesta estética de UI Taste con el
 propietario antes de implementarla.
 
-Para la próxima iteración, partir de la interacción de `main` y probar en
-Chrome de iPhone 15 las tres fachadas. Revisar el contorno de Cerrar y el
-foco en los enlaces al volver a desplazarse. Comprobar que cada diálogo
-abra al primer toque y pueda cerrarse al menos tres veces seguidas. Estos
-dos últimos problemas se observaron en la preview de `c36effb`.
+Los dos problemas observados en móvil en la preview de `c36effb` —el contorno
+de foco en Cerrar y los enlaces, y los botones que dejaban de responder tras
+abrir y cerrar un modal varias veces— quedaron corregidos en la rama
+`fix/mobile-focus`. El detalle y la verificación están en
+[Corrección móvil de foco y paneles](#corrección-móvil-de-foco-y-paneles).
+Sigue pendiente confirmarlo en un iPhone y un Android físicos con Safari y
+Chrome.
 
-Evaluar por separado que los botones se vean desde que cada fachada entra
-en pantalla, sin aparición repentina. Revisar la disponibilidad para toque
-y teclado de los controles que todavía están fuera de la vista.
+Para la próxima iteración, evaluar por separado que los botones se vean desde
+que cada fachada entra en pantalla, sin aparición repentina, y revisar la
+disponibilidad para toque y teclado de los controles que todavía están fuera de
+la vista.
+
+## Corrección móvil de foco y paneles
+
+- **Foco pintado, no foco real.** El anillo amarillo se pintaba en botones y
+  enlaces después de un toque porque el navegador conservaba `:focus-visible`
+  sobre el control enfocado por el modal o el HUD. El foco real no se quita ni
+  se difiere. [`use-input-modality.ts`](src/lib/use-input-modality.ts) escucha
+  `pointerdown`, `touchstart` y `keydown` en captura y escribe
+  `data-input-modality` en `<html>` después de hidratar, sin cambiar el HTML del
+  servidor; las teclas modificadoras solas no cambian la modalidad
+  ([`input-modality.ts`](src/lib/input-modality.ts)). En
+  [`globals.css`](src/app/globals.css), `html[data-input-modality="pointer"] :focus-visible`
+  suprime solo el `outline`; con teclado el anillo visible se conserva. Los
+  selectores que mezclaban `:hover` y `:focus-visible` se separaron para que el
+  puntero no active estilos de foco.
+- **Apertura y cierre repetidos.** La falla venía de la carrera entre el
+  `onClose` del `<dialog>`, `history.back()` y los eventos `popstate`/`hashchange`:
+  un early-return que comparaba el hash actual con el destino ignoraba toques
+  mientras el `back()` seguía pendiente, y el contador de cierres programáticos
+  podía desincronizar el diálogo del hash. [`panel-session.ts`](src/lib/panel-session.ts)
+  concentra una máquina pura (`idle`, `open`, `closing`) con cola de reapertura,
+  canonización de deep links y watchdog de 700 ms que usa `replaceState` si el
+  `back()` no completa; [`alley.tsx`](src/components/alley.tsx) la conecta con el
+  historial y el hash. [`panel-surface.tsx`](src/components/panels/panel-surface.tsx)
+  cierra el diálogo nativo y notifica `onDismiss` sin depender del evento
+  `close`; `hash` + `revision` reabren aunque el hash no cambie.
+  [`app-history.ts`](src/lib/app-history.ts) escribe con los métodos nativos de
+  `History` y preserva `__NA` y el árbol interno de Next para que su router no
+  recargue ni pise la URL con un restore asíncrono.
+- **Verificación.** `npm run lint`, `npm run typecheck` y `npm test` (Vitest: 10
+  archivos, 54 tests) pasan; `npm run build` compila y la suite E2E completa pasa
+  45/45 en Chromium, Firefox y WebKit con `CI=1` en 2,6 minutos. De esas pruebas,
+  27 corresponden a [`panels.spec.ts`](e2e/panels.spec.ts): 9 recorridos por motor
+  con foco de teclado y de puntero, modalidad de entrada, deep links de About,
+  Contacto y Experiencia, Back/Forward, cola de reapertura y ciclos táctiles
+  repetidos de Experiencia, About y Contacto. Un diagnóstico local temporal de
+  30 trials por motor con aperturas, cierres, `back()`/`forward()` y ciclos
+  rápidos no reprodujo desincronizaciones ni recargas. La prueba manual en
+  dispositivos físicos y lectores de pantalla sigue pendiente.
+- **Salvaguardas para futuras iteraciones.**
+  - No quitar el foco real con `blur()`, `preventDefault()` ni moviéndolo a
+    `body` para ocultar el anillo. La única fuente de verdad del pintado es
+    `html[data-input-modality]`; con `pointer` el `outline` no se pinta y con
+    `keyboard` sigue visible.
+  - No volver a combinar `:hover`/`:active` con `:focus-visible` dentro de
+    `:is()`. Los estilos de interacción táctil deben quedar separados de los de
+    foco por teclado.
+  - No usar `window.history.pushState`/`replaceState` directamente: hacerlo
+    atraviesa el parche de Next y puede disparar un restore asíncrono que pise
+    la URL. Usar [`app-history.ts`](src/lib/app-history.ts) para conservar
+    `__NA` y `__PRIVATE_NEXTJS_INTERNALS_TREE`.
+  - No reintroducir en [`panel-surface.tsx`](src/components/panels/panel-surface.tsx)
+    el contador de cierres programáticos, un `onClose` como fuente de verdad ni
+    el early-return que ignoraba una apertura mientras el `back()` seguía
+    pendiente. Cerrar primero el `<dialog>` nativo, notificar `onDismiss` y
+    dejar que [`panel-session.ts`](src/lib/panel-session.ts) coordine la cola y
+    el watchdog. `hash` + `revision` deben seguir disparando la reapertura aunque
+    el hash no cambie.
+  - Ante cualquier cambio en paneles, foco o historial, correr
+    `npm test` y `npx playwright test e2e/panels.spec.ts` en los tres motores,
+    y la suite completa antes de publicar. Repetir además la prueba manual de
+    la sección siguiente en un teléfono físico.
 
 ## Dirección visual
 
@@ -84,9 +149,17 @@ Cada fachada es una sección del portfolio. El gato es el indicador de progreso.
   El job de verificación usa la imagen oficial de Playwright para evitar
   descargar librerías de navegador con `apt` en cada corrida. Tiene un
   límite de 10 min; la ejecución de Playwright, de 4 min.
+- **Corrección móvil de foco y paneles — verificada en local sobre `fix/mobile-focus`.**
+  El foco real se conserva y el anillo solo se pinta con teclado; los modales se
+  abren y cierran repetidamente sin carreras de historial. Detalle en
+  [Corrección móvil de foco y paneles](#corrección-móvil-de-foco-y-paneles).
+  Pasaron lint, tipos, 54 tests de Vitest, build y 45 E2E en los tres motores.
+  Queda confirmarlo en dispositivos físicos y con lectores de pantalla.
 - **Revisión final.** Las pruebas en iOS y Android físicos, la medición de
   60 fps en un Android de gama media y los recorridos con VoiceOver y NVDA
-  siguen pendientes. Los pasos para registrarlos están en la
+  siguen pendientes. También queda confirmar en hardware el anillo táctil
+  suprimido y los ciclos repetidos de apertura y cierre. Los pasos para
+  registrarlos están en la
   [guía de revisión manual](#revisión-manual-antes-de-vercel).
   No hay un teléfono físico disponible en la sesión de revisión, ni un
   entorno con VoiceOver o NVDA activo.
@@ -122,6 +195,14 @@ Cada fachada es una sección del portfolio. El gato es el indicador de progreso.
   `npm run start -- --hostname 0.0.0.0 --port 3100`. Abrí `/es` y `/en` en
   la IP local de la computadora desde la misma red. Recorré las cuatro
   paradas en Safari de iOS y Chrome de Android, en vertical y horizontal.
+  En cada fachada, tocá el cartel y abrí/cerrá el modal al menos cinco veces
+  seguidas; comprobá que el botón Cerrar y el cartel sigan respondiendo, que
+  la URL vuelva a `#about`, `#experience` o `#contact`, y que después de un
+  toque no aparezca el contorno amarillo en Cerrar, carteles ni enlaces del
+  HUD. Cerrá también `/es#experience/details`, `/en#about/details` y
+  `/en#experience/1-1` y verificá que el hash se normalice sin recargar la
+  página. Con teclado (o un teclado Bluetooth), confirmá que el anillo de foco
+  vuelve a aparecer y que Escape devuelve el foco al cartel de origen.
 - Con VoiceOver en Safari y con NVDA en Windows (Firefox o Chrome), probá
   «Saltar al contenido», el anuncio y la devolución de foco de cada diálogo,
   los encabezados en lectura y el cambio de idioma desde un logro. Comprobá
@@ -318,6 +399,15 @@ placas retroiluminadas de la cabina; en lectura mantienen su formato de tarjetas
 - Escape o el botón Cerrar cierran los paneles. Se restaura el foco al
   disparador después de actualizar el historial; sin disparador, al enlace de
   la parada en el HUD.
+- El foco real permanece en el control activo también tras un toque o clic. El
+  CSS usa `html[data-input-modality="pointer"]` para no pintar el anillo en esa
+  modalidad y lo mantiene visible con teclado; no se usa `blur()` ni se elimina
+  el foco para ocultarlo.
+- La sesión de los paneles es una máquina pura en
+  [`panel-session.ts`](src/lib/panel-session.ts): coordina apertura, cierre con
+  `history.back()`, reapertura en cola y canonicalización de deep links. El
+  diálogo nativo se cierra antes de notificar el cierre y no se usa su evento
+  `close` como fuente de verdad.
 
 ## Referencias
 

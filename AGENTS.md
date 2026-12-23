@@ -19,7 +19,8 @@
 - [`alley.tsx`](src/components/alley.tsx) conecta navegación, historial y modo lectura; [`hud.tsx`](src/components/hud.tsx) agrupa la navegación y los controles a la derecha. Home/Inicio es el primer enlace y el único acceso a la entrada en el HUD; no repitas el nombre del cartel de portada en la barra.
 - [`stage.tsx`](src/components/scene/stage.tsx) contiene las bandas y la atmósfera. La ruta renderiza [`storefronts.tsx`](src/components/scene/storefronts.tsx) en el servidor y pasa las fachadas a la escena como `children`. El [rig SVG del gato](src/components/scene/cat/cat.tsx) se anima desde el mismo ticker de la escena mediante [`animate-cat.ts`](src/components/scene/cat/animate-cat.ts).
 - [`reading-mode.tsx`](src/components/reading-mode.tsx) y [`chapter-panels.tsx`](src/components/chapter-panels.tsx) componen la vista semántica. Compartí el contenido de Experiencia entre lectura y el modal; el botón central es el único control de la torre y sus ocho ventanas son decorativas.
-- [`panel-surface.tsx`](src/components/panels/panel-surface.tsx) administra el diálogo nativo y su scroll interno. [`alley-location.ts`](src/lib/alley-location.ts) concentra el contrato de fragmentos: `#experience/details` abre la trayectoria completa y `#experience/<id>` conserva el acceso al mismo logro en ambos idiomas y en lectura/sin JS.
+- [`panel-surface.tsx`](src/components/panels/panel-surface.tsx) administra el diálogo nativo y su scroll interno. [`alley-location.ts`](src/lib/alley-location.ts) concentra el contrato de fragmentos: `#experience/details` abre la trayectoria completa y `#experience/<id>` conserva el acceso al mismo logro en ambos idiomas y en lectura/sin JS. [`panel-session.ts`](src/lib/panel-session.ts) es la máquina pura de apertura, cierre, reapertura en cola y watchdog; [`alley.tsx`](src/components/alley.tsx) la conecta al hash y al historial. [`app-history.ts`](src/lib/app-history.ts) escribe el historial preservando el estado interno de Next.
+- [`input-modality.ts`](src/lib/input-modality.ts) y [`use-input-modality.ts`](src/lib/use-input-modality.ts) registran la modalidad de entrada (`pointer` o `keyboard`) en `data-input-modality` sobre `<html>` después de hidratar.
 - Las pruebas de componentes viven junto al código y los flujos del sitio compilado están en [e2e](e2e).
 
 ## Convenciones de código
@@ -37,6 +38,9 @@
 - Animá solo `transform` y `opacity`. No uses `filter: blur()` sobre superficies grandes: el glow se pre-hornea o se resuelve con gradientes.
 - Acotá en tiempo real las animaciones cortas de UI, como la entrada de un diálogo: el _lag smoothing_ de GSAP estira esos tweens cuando el hilo principal se frena.
 - La lógica de layout y progreso en `src/lib` debe ser pura y testeable, sin acceso al DOM dentro de la función.
+- Mantené el foco real en el control activo. Para no pintar el anillo tras un toque o clic, usá `data-input-modality` en `<html>` y el CSS que suprime `outline` solo en modalidad `pointer`; no borres el foco con `blur()` ni lo impidas. Separá `:hover`/`:active` de `:focus-visible` en lugar de combinarlos en `:is()`, y conservá el anillo visible con teclado.
+- El historial de paneles se coordina con [`panel-session.ts`](src/lib/panel-session.ts) y se escribe con [`app-history.ts`](src/lib/app-history.ts). No uses `window.history.pushState`/`replaceState` directamente: los helpers nativos preservan `__NA` y el árbol de Next para evitar recargas y restores asíncronos que pisen la URL. No reintroduzcas el contador de cierres programáticos, el evento `onClose` como fuente de verdad ni el early-return que ignoraba una apertura mientras el `back()` seguía pendiente.
+- En `PanelSurface`, cerra el diálogo nativo (`dialog.close()`) y notificá `onDismiss`; `hash` + `revision` deben disparar la reapertura aunque el hash no cambie. Conservá las pruebas unitarias de la sesión y los recorridos táctiles repetidos de [`panels.spec.ts`](e2e/panels.spec.ts) en Chromium, Firefox y WebKit.
 
 ## Escena y accesibilidad
 
@@ -66,7 +70,7 @@
 
 ## Commits, PRs y despliegue
 
-- Estado del trabajo: Fases 5 y 6 integradas a `main` mediante el PR #1 (`610e8af`, CI aprobado). Usá [design.md](design.md) como registro de la revisión final y su [guía de revisión manual](design.md#revisión-manual-antes-de-vercel) para repetirla. La emulación no valida los dispositivos físicos ni los lectores de pantalla. Nunca hagas merge a `main` sin un pedido explícito del usuario.
+- Estado del trabajo: Fases 5 y 6 integradas a `main` mediante el PR #1 (`610e8af`, CI aprobado). La corrección móvil de foco y paneles está implementada y verificada en local en la rama `fix/mobile-focus`, pendiente de confirmación en dispositivos físicos y lectores de pantalla. Usá [design.md](design.md) como registro de la revisión final y su [guía de revisión manual](design.md#revisión-manual-antes-de-vercel) para repetirla. La emulación no valida los dispositivos físicos ni los lectores de pantalla. Nunca hagas merge a `main` sin un pedido explícito del usuario.
 - Para cerrar la meta de rendimiento móvil, compará la mediana de tres corridas de Lighthouse sobre el build de producción; no tomes el mejor puntaje como resultado. La última mediana de `/en` fue 82 (meta: 85).
 - Cuando el usuario pida explícitamente hacer commit y push, delegá ambas operaciones a `git-publisher`, definido en [`.codex/agents/git-publisher.toml`](.codex/agents/git-publisher.toml). Pasale los archivos autorizados, el destino conocido y las verificaciones hechas. Esperá su resultado y comunicá el hash, la rama y el resultado del push.
 - Si la herramienta de delegación solo permite elegir modelo y esfuerzo, usá los valores `model` y `model_reasoning_effort` del TOML e incluí sus instrucciones en el encargo.
