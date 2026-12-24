@@ -67,10 +67,13 @@ Open [localhost:3000/en](http://localhost:3000/en). The root redirects to
 CSS sticky positioning holds the stage in place. ScrollTrigger measures progress.
 One engine moves the layers and the same GSAP ticker animates Paris. Hidden tabs
 pause the scene independently of playback.
-The panel session and history ([`panel-session.ts`](src/lib/panel-session.ts)
-and [`app-history.ts`](src/lib/app-history.ts)) are pure logic; the input
-modality that decides whether to paint the focus ring lives in
-[`use-input-modality.ts`](src/lib/use-input-modality.ts).
+The open panel and history ([`alley-location.ts`](src/lib/alley-location.ts)
+and [`app-history.ts`](src/lib/app-history.ts)) derive from the URL hash without
+session machines; the input modality that decides whether to paint the focus
+ring lives in [`use-input-modality.ts`](src/lib/use-input-modality.ts).
+Signs are plain buttons mounted only while their facade is active.
+The `local/simple-buttons` ESLint rule blocks attributes and events that could
+leave a button inert.
 
 ## Contributing
 

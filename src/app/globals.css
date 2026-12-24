@@ -516,26 +516,11 @@ html:not([data-input-modality="pointer"]) .hud-soundtrack-toggle:focus-visible {
   min-height: 9.5rem;
 }
 
-.scene-hotspots {
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  pointer-events: none;
-}
-
-.scene-hotspots button {
-  pointer-events: auto;
-  touch-action: manipulation;
-}
-
-.scene-hotspots button:disabled {
-  pointer-events: none;
-}
-
 .facade-plaque {
   position: absolute;
   top: 62%;
   left: 48%;
+  z-index: 1;
   display: flex;
   align-items: center;
   gap: 0.75rem;
@@ -572,30 +557,14 @@ html:not([data-input-modality="pointer"]) .facade-plaque:focus-visible {
 .chapter-dialog {
   position: fixed;
   inset: 0;
-  width: 100%;
-  max-width: none;
-  height: 100%;
-  max-height: none;
-  margin: 0;
+  z-index: 80;
+  display: flex;
   padding: clamp(0.75rem, 4vw, 3rem);
   overflow: hidden;
-  border: 0;
-  background: transparent;
-  color: var(--paper);
-}
-
-.chapter-dialog:modal {
   overscroll-behavior: contain;
-}
-
-.chapter-dialog[open] {
-  display: flex;
-}
-
-.chapter-dialog::backdrop {
-  overflow: hidden;
-  overscroll-behavior: contain;
+  touch-action: none;
   background: rgb(5 8 19 / 79%);
+  color: var(--paper);
 }
 
 .chapter-dialog[data-tone="about"] {
@@ -640,6 +609,7 @@ html:not([data-input-modality="pointer"]) .facade-plaque:focus-visible {
   min-block-size: 0;
   overflow: auto;
   overscroll-behavior: contain;
+  touch-action: pan-y;
   padding: 0 var(--chapter-padding) var(--chapter-padding);
 }
 

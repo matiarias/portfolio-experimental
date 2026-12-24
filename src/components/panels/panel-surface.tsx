@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, type ReactNode, type RefObject } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, type ReactNode, type RefObject } from "react";
 import { useGSAP } from "@gsap/react";
 import { gsap } from "gsap";
 import type { PanelHash } from "@/lib/alley-location";
@@ -9,114 +9,79 @@ export type PanelOrigin = { hash: PanelHash; trigger: HTMLElement };
 
 export default function PanelSurface({
   hash,
-  revision,
   title,
   tone,
   close,
   languageLinks,
   originRef,
-  onDismiss,
+  onClose,
   children,
 }: {
-  hash: PanelHash | null;
-  revision: number;
+  hash: PanelHash;
   title: string;
   tone: "about" | "experience" | "contact";
   close: string;
   languageLinks: ReactNode;
   originRef: RefObject<PanelOrigin | null>;
-  onDismiss: (hash: PanelHash) => void;
+  onClose: () => void;
   children: ReactNode;
 }) {
-  const dialogRef = useRef<HTMLDialogElement>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
   const surfaceRef = useRef<HTMLElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
 
-  const requestDismiss = () => {
-    if (!hash) return;
-    const dialog = dialogRef.current;
-    // Cerrar primero el diálogo nativo conserva la restauración de foco del navegador.
-    if (dialog?.open) dialog.close();
-    onDismiss(hash);
-  };
+  useLayoutEffect(() => {
+    const body = bodyRef.current;
+    const target = Array.from(body?.querySelectorAll<HTMLElement>("[data-panel-anchor]") ?? []).find(
+      (item) => item.dataset.panelAnchor === hash.slice(1),
+    );
+    if (body) {
+      body.scrollTop = target ? target.getBoundingClientRect().top - body.getBoundingClientRect().top - 12 : 0;
+    }
+    (target ?? closeRef.current)?.focus({ preventScroll: true });
+  }, [hash]);
 
   useEffect(() => {
-    const dialog = dialogRef.current;
-    const body = bodyRef.current;
-    if (!dialog || !body) return;
-
-    const remaining = (target: EventTarget | null, delta: number) => {
-      if (!(target instanceof Node) || !body.contains(target)) return 0;
-      return delta < 0 ? body.scrollTop : body.scrollHeight - body.clientHeight - body.scrollTop;
-    };
-
-    const wheel = (event: WheelEvent) => {
-      if (!event.cancelable || event.ctrlKey || !event.deltaY) return;
-      const available = remaining(event.target, event.deltaY);
-      if (available <= 1) {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
         event.preventDefault();
-      } else if (event.deltaMode === WheelEvent.DOM_DELTA_PIXEL && Math.abs(event.deltaY) > available) {
-        // WebKit can chain the excess delta to the page at the scroll boundary.
-        body.scrollTop += Math.sign(event.deltaY) * available;
+        onClose();
+        return;
+      }
+      if (event.key !== "Tab") return;
+      const dialog = dialogRef.current;
+      if (!dialog) return;
+      const items = dialog.querySelectorAll<HTMLElement>('a[href], button, [tabindex]:not([tabindex="-1"])');
+      if (!items.length) return;
+      const first = items[0];
+      const last = items[items.length - 1];
+      if (!dialog.contains(document.activeElement)) {
         event.preventDefault();
+        first.focus();
+      } else if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
       }
     };
-
-    let touchY: number | undefined;
-    function touchStart(event: TouchEvent) {
-      touchY = event.touches.length === 1 ? event.touches[0].clientY : undefined;
-    }
-    function touchMove(event: TouchEvent) {
-      if (event.touches.length !== 1 || touchY === undefined) return;
-      const nextY = event.touches[0].clientY;
-      const delta = touchY - nextY;
-      touchY = nextY;
-      if (event.cancelable && delta && remaining(event.target, delta) <= 1) event.preventDefault();
-    }
-
-    dialog.addEventListener("wheel", wheel, { passive: false });
-    dialog.addEventListener("touchstart", touchStart, { passive: true });
-    dialog.addEventListener("touchmove", touchMove, { passive: false });
-    return () => {
-      dialog.removeEventListener("wheel", wheel);
-      dialog.removeEventListener("touchstart", touchStart);
-      dialog.removeEventListener("touchmove", touchMove);
-    };
-  }, []);
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [onClose]);
 
   useGSAP(
     () => {
-      const dialog = dialogRef.current;
       const surface = surfaceRef.current;
-      if (!dialog || !surface) return;
-      if (!hash) {
-        if (dialog.open) dialog.close();
-        return;
-      }
-      const wasOpen = dialog.open;
-      if (!wasOpen) dialog.showModal();
-      const body = bodyRef.current;
-      const target = Array.from(body?.querySelectorAll<HTMLElement>("[data-panel-anchor]") ?? []).find(
-        (item) => item.dataset.panelAnchor === hash.slice(1),
-      );
-      body?.scrollTo(0, 0);
-      if (body && target) {
-        // Only scroll the dialog body; the alley stays at its current position.
-        body.scrollTop = target.getBoundingClientRect().top - body.getBoundingClientRect().top - 12;
-      }
-      (target ?? closeRef.current)?.focus({ preventScroll: true });
-      if (wasOpen) return;
-      if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-
+      if (!surface || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
       const origin = originRef.current;
       let from: gsap.TweenVars = { scale: 0.965 };
       if (origin?.hash === hash && origin.trigger.isConnected) {
         const trigger = origin.trigger.getBoundingClientRect();
         const panel = surface.getBoundingClientRect();
         if (trigger.width && trigger.height && panel.width && panel.height) {
-          // The surface's transform origin is its top-left corner.
           from = {
             x: trigger.left - panel.left,
             y: trigger.top - panel.top,
@@ -132,32 +97,28 @@ export default function PanelSurface({
         ease: "power2.out",
         clearProps: "transform,opacity",
       });
-      // GSAP's lag smoothing stretches short tweens when frames stall, which can turn this
-      // entrance into a multi-second crawl on a busy main thread. Cap it on wall-clock time.
       const settle = window.setTimeout(() => {
         if (tween.isActive()) tween.progress(1);
       }, 400);
       tween.eventCallback("onComplete", () => window.clearTimeout(settle));
       return () => window.clearTimeout(settle);
     },
-    { dependencies: [hash, revision], revertOnUpdate: true },
+    { scope: surfaceRef },
   );
 
   return (
-    <dialog
+    <div
       className="chapter-dialog"
       data-tone={tone}
       ref={dialogRef}
+      role="dialog"
+      aria-modal="true"
       aria-labelledby={titleId}
-      onCancel={(event) => {
-        event.preventDefault();
-        requestDismiss();
-      }}
     >
       <article className="chapter-surface" ref={surfaceRef}>
         <header className="chapter-toolbar">
           {languageLinks}
-          <button type="button" className="chapter-close" ref={closeRef} onClick={requestDismiss}>
+          <button type="button" className="chapter-close" ref={closeRef} onClick={onClose}>
             {close}
           </button>
         </header>
@@ -168,6 +129,6 @@ export default function PanelSurface({
           {children}
         </div>
       </article>
-    </dialog>
+    </div>
   );
 }

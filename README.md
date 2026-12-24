@@ -71,10 +71,13 @@ lectura se detiene y necesita otro gesto para volver a sonar.
 El escenario permanece fijo con CSS sticky. ScrollTrigger mide el progreso y
 un único motor mueve las bandas. El mismo ticker de GSAP anima a Paris. Al
 ocultar la pestaña se pausa la escena sin interrumpir el audio iniciado por el visitante.
-La sesión de los paneles y el historial ([`panel-session.ts`](src/lib/panel-session.ts)
-y [`app-history.ts`](src/lib/app-history.ts)) son lógica pura; la modalidad de
-entrada que decide si se pinta el anillo de foco vive en
-[`use-input-modality.ts`](src/lib/use-input-modality.ts).
+El panel abierto y el historial ([`alley-location.ts`](src/lib/alley-location.ts)
+y [`app-history.ts`](src/lib/app-history.ts)) se derivan del hash de la URL sin
+máquinas de sesión; la modalidad de entrada que decide si se pinta el anillo de
+foco vive en [`use-input-modality.ts`](src/lib/use-input-modality.ts). Los
+carteles son botones planos que solo se montan mientras su fachada está activa.
+La regla `local/simple-buttons` de ESLint bloquea atributos y eventos que puedan
+dejar un botón inerte.
 
 ## Colaboración
 

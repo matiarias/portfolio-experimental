@@ -5,13 +5,8 @@ import { FiPause, FiPlay } from "react-icons/fi";
 import type { Dictionary } from "@/content/portfolio";
 import type { Soundtrack } from "@/content/soundtrack";
 
-export default function SoundtrackControl({ track, labels }: {
-  track: Soundtrack;
-  labels: Dictionary["soundtrack"];
-}) {
+export default function SoundtrackControl({ track, labels }: { track: Soundtrack; labels: Dictionary["soundtrack"] }) {
   const audioRef = useRef<HTMLAudioElement>(null);
-  const attemptRef = useRef(0);
-  const [requested, setRequested] = useState(false);
   const [playing, setPlaying] = useState(false);
   const [failed, setFailed] = useState(false);
 
@@ -22,66 +17,48 @@ export default function SoundtrackControl({ track, labels }: {
     };
   }, []);
 
-  function onPause() {
-    setRequested(false);
-    setPlaying(false);
-  }
-
-  function onError() {
-    onPause();
-    setFailed(true);
-  }
-
-  function confirmPlaying(audio: HTMLAudioElement) {
-    if (audio.paused) return;
-    setRequested(true);
-    setPlaying(true);
-  }
-
   function toggle() {
     const audio = audioRef.current;
     if (!audio) return;
-    const attempt = ++attemptRef.current;
     if (!audio.paused) {
       audio.pause();
-      onPause();
+      setPlaying(false);
       return;
     }
     setFailed(false);
-    setRequested(true);
-    // Set the URL and call play inside the gesture, including on iOS.
+    setPlaying(true);
+    // El src se asigna y play() se llama dentro del gesto, también en iOS.
     if (!audio.hasAttribute("src") || audio.error) audio.src = track.src;
-    const isCurrent = () => audioRef.current === audio && attemptRef.current === attempt;
     void audio.play().then(
       () => {
-        if (isCurrent()) confirmPlaying(audio);
+        if (audio.paused) setPlaying(false);
       },
       (error: unknown) => {
-        if (!isCurrent() || !audio.paused) return;
-        if (error instanceof DOMException && error.name === "AbortError") onPause();
-        else onError();
+        if (error instanceof DOMException && error.name === "AbortError") return;
+        if (!audio.paused) return;
+        setPlaying(false);
+        setFailed(true);
       },
     );
   }
 
-  const Icon = requested ? FiPause : FiPlay;
+  const Icon = playing ? FiPause : FiPlay;
   return (
     <div className="hud-soundtrack">
       <audio
         ref={audioRef}
         preload="none"
         loop
-        onPlaying={(event) => confirmPlaying(event.currentTarget)}
-        onPause={(event) => {
-          if (event.currentTarget.paused) onPause();
+        onPause={() => setPlaying(false)}
+        onError={() => {
+          setPlaying(false);
+          setFailed(true);
         }}
-        onError={onError}
       />
       <button
         type="button"
         className="hud-soundtrack-toggle"
-        aria-label={requested ? labels.pause : labels.play}
-        title={requested ? labels.pause : labels.play}
+        aria-label={playing ? labels.pause : labels.play}
         data-playing={playing}
         onClick={toggle}
       >

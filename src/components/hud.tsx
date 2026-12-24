@@ -61,15 +61,14 @@ export default function Hud({
             className="hud-reading"
             aria-pressed={reading}
             aria-label={copy.reading}
+            // eslint-disable-next-line local/simple-buttons -- Con movimiento reducido la lectura es obligatoria y no hay alternancia posible.
             disabled={reduced}
             onClick={onToggleReading}
           >
             <FiBookOpen aria-hidden="true" />
             <span>{copy.reading}</span>
           </button>
-          {!reading && soundtrack && (
-            <SoundtrackControl track={soundtrack} labels={copy.soundtrack} />
-          )}
+          {!reading && soundtrack && <SoundtrackControl track={soundtrack} labels={copy.soundtrack} />}
         </div>
       </header>
 
@@ -77,11 +76,7 @@ export default function Hud({
         <div className="alley-progress" aria-hidden="true">
           <span className="alley-progress-fill" ref={barRef} />
           {stops.map((stop) => (
-            <span
-              key={stop.id}
-              className="alley-progress-dot"
-              style={{ left: `${progressForStop(stop.id) * 100}%` }}
-            />
+            <span key={stop.id} className="alley-progress-dot" style={{ left: `${progressForStop(stop.id) * 100}%` }} />
           ))}
         </div>
       )}

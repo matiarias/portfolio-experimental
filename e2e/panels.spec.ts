@@ -79,7 +79,7 @@ test("canonicalizes deep-linked About, Contact and highlight hashes on close", a
   }
 });
 
-test("keeps Back, Forward and queued reopens in sync with the panel history", async ({ page }) => {
+test("keeps Back, Forward and rapid reopen cycles in sync with the panel history", async ({ page }) => {
   await page.goto("/es#experience");
   const trigger = page.locator('[data-stop="experience"] .facade-plaque');
   const dialog = page.getByRole("dialog", { name: "Experiencia" });
@@ -101,7 +101,7 @@ test("keeps Back, Forward and queued reopens in sync with the panel history", as
   await expect(page).toHaveURL(/\/es#experience$/);
   await expect(dialog).toBeHidden();
 
-  // Closing and reopening in the same task queues the open until `back()` lands.
+  // Closing and reopening in the same task resolves synchronously from the hash.
   for (let cycle = 0; cycle < 3; cycle++) {
     await trigger.click();
     await expect(dialog).toBeVisible();
@@ -145,7 +145,7 @@ test.describe("mobile", () => {
       await expect(trigger).toHaveCSS("outline-style", "none");
     }
 
-    // A tap right after closing must not be ignored while `back()` is pending.
+    // A tap right after closing reopens immediately from the hash.
     for (let visit = 0; visit < 3; visit++) {
       await tapCenter(page, trigger);
       await expect(dialog).toBeVisible();
@@ -175,7 +175,7 @@ test.describe("mobile", () => {
       await expect(page.getByRole("button", { name: triggerName })).toBeEnabled();
       await expect(trigger).toBeInViewport({ ratio: 0.999 });
 
-      for (let visit = 0; visit < 3; visit++) {
+      for (let visit = 0; visit < 5; visit++) {
         await tapCenter(page, trigger);
         await expect(page).toHaveURL(new RegExp(`/en#${stop}/details$`));
         await expect(dialog).toBeVisible();

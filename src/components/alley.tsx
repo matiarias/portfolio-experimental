@@ -1,19 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { name, type Dictionary, type Locale } from "@/content/portfolio";
 import type { StopId } from "@/content/scene";
 import { progressForStop } from "@/lib/alley-engine";
-import { panelFromLocation, stopFromHash, type PanelHash } from "@/lib/alley-location";
+import { panelFromLocation, panelStopHash, stopFromHash, type PanelHash } from "@/lib/alley-location";
 import { pushHistoryState, replaceHistoryState } from "@/lib/app-history";
 import { isRegularClick } from "@/lib/is-regular-click";
-import {
-  PANEL_CLOSE_WATCHDOG_MS,
-  reducePanelSession,
-  type PanelCommand,
-  type PanelEvent,
-  type PanelSession,
-} from "@/lib/panel-session";
 import { notifyHashChange, useHash } from "@/lib/use-hash";
 import { useInputModality } from "@/lib/use-input-modality";
 import { useReadingMode } from "@/lib/use-reading-mode";
@@ -59,11 +52,6 @@ export default function Alley({
   const hudStop = reading || panelHash ? activeStop : (facade.last ?? activeStop);
   const panelOrigin = useRef<PanelOrigin | null>(null);
   const previousPanel = useRef<PanelHash | null>(null);
-  const panelEntry = `${locale}:${useId()}`;
-  const sessionRef = useRef<PanelSession>({ status: "idle" });
-  const dispatchRef = useRef<(event: PanelEvent) => void>(() => {});
-  const watchdogRef = useRef<number | null>(null);
-  const [panelRevision, setPanelRevision] = useState(0);
 
   const barRef = useRef<HTMLDivElement>(null);
   const activeStopRef = useRef(activeStop);
@@ -73,67 +61,6 @@ export default function Alley({
   useEffect(() => {
     activeStopRef.current = activeStop;
   }, [activeStop]);
-
-  const applyPanelCommands = useCallback(
-    (commands: PanelCommand[]) => {
-      let notify = false;
-      for (const command of commands) {
-        if (command.type === "push") {
-          pushHistoryState(command.hash, { alleyPanel: panelEntry });
-          notify = true;
-        } else if (command.type === "replace") {
-          replaceHistoryState(command.hash);
-          notify = true;
-        } else if (command.type === "back") {
-          window.history.back();
-        } else {
-          setPanelRevision((revision) => revision + 1);
-        }
-      }
-      if (notify) notifyHashChange();
-    },
-    [panelEntry],
-  );
-
-  const dispatchPanelEvent = useCallback(
-    (event: PanelEvent) => {
-      const previous = sessionRef.current;
-      const { state, commands } = reducePanelSession(previous, event);
-      sessionRef.current = state;
-      applyPanelCommands(commands);
-
-      if (state.status === "closing") {
-        if (previous.status !== "closing") {
-          if (watchdogRef.current !== null) window.clearTimeout(watchdogRef.current);
-          watchdogRef.current = window.setTimeout(() => {
-            watchdogRef.current = null;
-            dispatchRef.current({ type: "watchdog", locationHash: window.location.hash });
-          }, PANEL_CLOSE_WATCHDOG_MS);
-        }
-      } else if (watchdogRef.current !== null) {
-        window.clearTimeout(watchdogRef.current);
-        watchdogRef.current = null;
-      }
-    },
-    [applyPanelCommands],
-  );
-
-  useEffect(() => {
-    dispatchRef.current = dispatchPanelEvent;
-  }, [dispatchPanelEvent]);
-
-  useEffect(
-    () => () => {
-      if (watchdogRef.current !== null) window.clearTimeout(watchdogRef.current);
-    },
-    [],
-  );
-
-  // La ubicación renderizada es la fuente de verdad; la sesión la sigue para
-  // deep links, Back/Forward y para vaciar aperturas en cola tras un cierre.
-  useEffect(() => {
-    dispatchPanelEvent({ type: "location", locationHash: hash });
-  }, [dispatchPanelEvent, hash]);
 
   /**
    * Salto programático instantáneo. El suavizado visual lo hace el ticker del
@@ -198,9 +125,11 @@ export default function Alley({
   );
 
   const handleFacadeChange = useCallback((next: StopId | null) => {
-    const previous = document.activeElement?.closest(".scene-hotspots")?.closest<HTMLElement>("[data-stop]");
-    const stop = previous ? stopFromHash(`#${previous.dataset.stop}`) : null;
-    if (stop && stop !== next) focusStopLink(stop);
+    const focused = document.activeElement;
+    if (focused instanceof HTMLElement && focused.classList.contains("facade-plaque")) {
+      const stop = stopFromHash(`#${focused.closest<HTMLElement>("[data-stop]")?.dataset.stop ?? ""}`);
+      if (stop && stop !== next) focusStopLink(stop);
+    }
     setFacade((previous) => ({ visible: next, last: next ?? previous.last }));
   }, []);
 
@@ -236,19 +165,13 @@ export default function Alley({
     const closed = previousPanel.current;
     previousPanel.current = panelHash;
     if (!closed || panelHash || reading) return;
-    // Fragment history traversal can clear the focus restored by the native dialog.
+    // Fragment history traversal can clear the focus restored by the overlay.
     const frame = window.requestAnimationFrame(() => {
-      if (document.activeElement !== document.body) return;
       const origin = panelOrigin.current;
-      if (
-        origin?.hash === closed &&
-        origin.trigger.isConnected &&
-        !origin.trigger.matches(":disabled") &&
-        origin.trigger.getClientRects().length
-      ) {
+      if (origin?.hash === closed && origin.trigger.isConnected && origin.trigger.getClientRects().length) {
         origin.trigger.focus({ preventScroll: true });
       } else {
-        focusStopLink(activeStop);
+        focusStopLink(stopFromHash(closed) ?? activeStop);
       }
     });
     return () => window.cancelAnimationFrame(frame);
@@ -258,45 +181,26 @@ export default function Alley({
     (next: PanelHash, trigger: HTMLElement, jumpToStop = false) => {
       const stop = stopFromHash(next);
       if (!stop || reading) return;
-      if (document.activeElement !== trigger) trigger.focus({ preventScroll: true });
       panelOrigin.current = { hash: next, trigger };
       const locationHash = window.location.hash;
-      let effectiveLocation = locationHash;
-      const previousStop = stopFromHash(locationHash);
-      // An early click belongs to the visible facade even if the HUD hash hasn't caught up.
-      // A panel URL still current means the close is in flight: the open queues until it lands.
-      if (!jumpToStop && !panelFromLocation(locationHash) && stop !== previousStop) {
-        replaceHistoryState(`#${stop}`);
-        effectiveLocation = `#${stop}`;
+      if (locationHash !== next) {
+        if (!panelFromLocation(locationHash) && stopFromHash(locationHash) !== stop) {
+          replaceHistoryState(`#${stop}`);
+        }
+        pushHistoryState(next);
+        notifyHashChange();
       }
-      const dialog = document.querySelector<HTMLDialogElement>(".chapter-dialog");
-      dispatchPanelEvent({
-        type: "open",
-        hash: next,
-        locationHash: effectiveLocation,
-        dialogOpen: Boolean(dialog?.open),
-      });
-      // Si otra escritura externa cambió el hash sin avisar, el store se
-      // sincroniza antes de que el diálogo decida si debe mostrarse.
-      notifyHashChange();
       if (jumpToStop) scrollToStop(stop);
     },
-    [dispatchPanelEvent, reading, scrollToStop],
+    [reading, scrollToStop],
   );
 
-  const dismissPanel = useCallback(
-    (dismissed: PanelHash) => {
-      const panelEntryInHistory = window.history.state?.alleyPanel;
-      dispatchPanelEvent({
-        type: "dismiss",
-        hash: dismissed,
-        locationHash: window.location.hash,
-        historyEntry: typeof panelEntryInHistory === "string" ? panelEntryInHistory : null,
-        entry: panelEntry,
-      });
-    },
-    [dispatchPanelEvent, panelEntry],
-  );
+  const dismissPanel = useCallback(() => {
+    const current = panelFromLocation(window.location.hash);
+    if (!current) return;
+    replaceHistoryState(panelStopHash(current));
+    notifyHashChange();
+  }, []);
 
   const toggleReading = useCallback(() => {
     if (reduced) return;
@@ -356,18 +260,17 @@ export default function Alley({
             <noscript className="reading-fallback">
               <ReadingMode copy={copy} />
             </noscript>
-            <PanelSurface
-              hash={panelHash}
-              revision={panelRevision}
-              title={panelTone === "about" ? copy.headline : copy.labels[panelTone]}
-              tone={panelTone}
-              close={copy.scene.close}
-              languageLinks={<LocaleLinks locale={locale} suffix={suffix} label={copy.language} />}
-              originRef={panelOrigin}
-              onDismiss={dismissPanel}
-            >
-              {panelHash &&
-                (panelTone === "experience" ? (
+            {panelHash && (
+              <PanelSurface
+                hash={panelHash}
+                title={panelTone === "about" ? copy.headline : copy.labels[panelTone]}
+                tone={panelTone}
+                close={copy.scene.close}
+                languageLinks={<LocaleLinks locale={locale} suffix={suffix} label={copy.language} />}
+                originRef={panelOrigin}
+                onClose={dismissPanel}
+              >
+                {panelTone === "experience" ? (
                   <ExperienceDetails copy={copy} inDialog />
                 ) : panelTone === "contact" ? (
                   <>
@@ -376,8 +279,9 @@ export default function Alley({
                   </>
                 ) : (
                   <AboutDetails copy={copy} />
-                ))}
-            </PanelSurface>
+                )}
+              </PanelSurface>
+            )}
           </>
         )}
       </main>
