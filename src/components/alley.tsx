@@ -1,12 +1,14 @@
 "use client";
 
-import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { name, type Dictionary, type Locale } from "@/content/portfolio";
 import type { StopId } from "@/content/scene";
 import { progressForStop } from "@/lib/alley-engine";
-import { panelFromLocation, stopFromHash, type PanelHash } from "@/lib/alley-location";
+import { panelFromLocation, panelStopHash, stopFromHash, type PanelHash } from "@/lib/alley-location";
+import { pushHistoryState, replaceHistoryState } from "@/lib/app-history";
 import { isRegularClick } from "@/lib/is-regular-click";
 import { notifyHashChange, useHash } from "@/lib/use-hash";
+import { useInputModality } from "@/lib/use-input-modality";
 import { useReadingMode } from "@/lib/use-reading-mode";
 import { useReducedMotion } from "@/lib/use-reduced-motion";
 import Hud from "./hud";
@@ -17,7 +19,12 @@ import ReadingMode from "./reading-mode";
 import { focusStopLink, SceneActions } from "./scene/scene-actions";
 import Stage from "./scene/stage";
 
-export default function Alley({ locale, copy, year, children }: {
+export default function Alley({
+  locale,
+  copy,
+  year,
+  children,
+}: {
   locale: Locale;
   copy: Dictionary;
   year: number;
@@ -26,21 +33,25 @@ export default function Alley({ locale, copy, year, children }: {
   const reduced = useReducedMotion();
   const [preference, setPreference] = useReadingMode();
   const reading = reduced || preference === "reading";
+  useInputModality();
 
   // La URL conserva la parada navegable; el HUD sigue la fachada en escena.
   const hash = useHash();
   const activeStop = stopFromHash(hash) ?? "entrance";
   const panelHash = panelFromLocation(hash);
   const suffix = panelHash ?? (activeStop === "entrance" ? "" : `#${activeStop}`);
-  const panelTone = panelHash?.startsWith("#experience/") ? "experience" : panelHash === "#contact/details" ? "contact" : "about";
+  const panelTone = panelHash?.startsWith("#experience/")
+    ? "experience"
+    : panelHash === "#contact/details"
+      ? "contact"
+      : "about";
   const [facade, setFacade] = useState<{ visible: StopId | null; last: StopId | null }>({
     visible: "entrance",
     last: null,
   });
-  const hudStop = reading || panelHash ? activeStop : facade.last ?? activeStop;
+  const hudStop = reading || panelHash ? activeStop : (facade.last ?? activeStop);
   const panelOrigin = useRef<PanelOrigin | null>(null);
   const previousPanel = useRef<PanelHash | null>(null);
-  const panelEntry = `${locale}:${useId()}`;
 
   const barRef = useRef<HTMLDivElement>(null);
   const activeStopRef = useRef(activeStop);
@@ -88,12 +99,12 @@ export default function Alley({ locale, copy, year, children }: {
     // Un detalle como `#experience/<id>` resuelve a la misma parada: no lo pisamos.
     if (currentStop === stop && window.location.hash) return;
 
-    const nextUrl =
-      stop === "entrance" ? window.location.pathname : `${window.location.pathname}#${stop}`;
+    const nextUrl = stop === "entrance" ? window.location.pathname : `${window.location.pathname}#${stop}`;
     const currentUrl = `${window.location.pathname}${window.location.hash}`;
     if (nextUrl === currentUrl) return;
 
-    window.history[mode === "push" ? "pushState" : "replaceState"](null, "", nextUrl);
+    if (mode === "push") pushHistoryState(nextUrl);
+    else replaceHistoryState(nextUrl);
     notifyHashChange();
   }, []);
 
@@ -114,9 +125,11 @@ export default function Alley({ locale, copy, year, children }: {
   );
 
   const handleFacadeChange = useCallback((next: StopId | null) => {
-    const previous = document.activeElement?.closest(".scene-hotspots")?.closest<HTMLElement>("[data-stop]");
-    const stop = previous ? stopFromHash(`#${previous.dataset.stop}`) : null;
-    if (stop && stop !== next) focusStopLink(stop);
+    const focused = document.activeElement;
+    if (focused instanceof HTMLElement && focused.classList.contains("facade-plaque")) {
+      const stop = stopFromHash(`#${focused.closest<HTMLElement>("[data-stop]")?.dataset.stop ?? ""}`);
+      if (stop && stop !== next) focusStopLink(stop);
+    }
     setFacade((previous) => ({ visible: next, last: next ?? previous.last }));
   }, []);
 
@@ -152,44 +165,42 @@ export default function Alley({ locale, copy, year, children }: {
     const closed = previousPanel.current;
     previousPanel.current = panelHash;
     if (!closed || panelHash || reading) return;
-    // Fragment history traversal can clear the focus restored by the native dialog.
+    // Fragment history traversal can clear the focus restored by the overlay.
     const frame = window.requestAnimationFrame(() => {
-      if (document.activeElement !== document.body) return;
       const origin = panelOrigin.current;
-      if (origin?.hash === closed && origin.trigger.isConnected && !origin.trigger.matches(":disabled") && origin.trigger.getClientRects().length) {
+      if (origin?.hash === closed && origin.trigger.isConnected && origin.trigger.getClientRects().length) {
         origin.trigger.focus({ preventScroll: true });
       } else {
-        focusStopLink(activeStop);
+        focusStopLink(stopFromHash(closed) ?? activeStop);
       }
     });
     return () => window.cancelAnimationFrame(frame);
   }, [activeStop, panelHash, reading]);
 
-  const openPanel = useCallback((next: PanelHash, trigger: HTMLElement, jumpToStop = false) => {
-    const stop = stopFromHash(next);
-    if (!stop || reading || window.location.hash === next) return;
-    if (document.activeElement !== trigger) trigger.focus({ preventScroll: true });
-    panelOrigin.current = { hash: next, trigger };
-    const previousStop = stopFromHash(window.location.hash);
-    // An early click belongs to the visible facade even if the HUD hash hasn't caught up.
-    if (!jumpToStop && stop !== previousStop) window.history.replaceState(null, "", `#${stop}`);
-    window.history.pushState({ alleyPanel: panelEntry }, "", next);
-    if (jumpToStop) scrollToStop(stop);
-    notifyHashChange();
-  }, [panelEntry, reading, scrollToStop]);
+  const openPanel = useCallback(
+    (next: PanelHash, trigger: HTMLElement, jumpToStop = false) => {
+      const stop = stopFromHash(next);
+      if (!stop || reading) return;
+      panelOrigin.current = { hash: next, trigger };
+      const locationHash = window.location.hash;
+      if (locationHash !== next) {
+        if (!panelFromLocation(locationHash) && stopFromHash(locationHash) !== stop) {
+          replaceHistoryState(`#${stop}`);
+        }
+        pushHistoryState(next);
+        notifyHashChange();
+      }
+      if (jumpToStop) scrollToStop(stop);
+    },
+    [reading, scrollToStop],
+  );
 
-  function dismissPanel(dismissed: PanelHash) {
-    // `close` also fires after Back or a manual hash change; don't undo them.
-    if (window.location.hash !== dismissed) return;
-    const stop = stopFromHash(dismissed);
-    if (!stop) return;
-    if (window.history.state?.alleyPanel === panelEntry) {
-      window.history.back();
-    } else {
-      window.history.replaceState(null, "", `#${stop}`);
-      notifyHashChange();
-    }
-  }
+  const dismissPanel = useCallback(() => {
+    const current = panelFromLocation(window.location.hash);
+    if (!current) return;
+    replaceHistoryState(panelStopHash(current));
+    notifyHashChange();
+  }, []);
 
   const toggleReading = useCallback(() => {
     if (reduced) return;
@@ -249,21 +260,28 @@ export default function Alley({ locale, copy, year, children }: {
             <noscript className="reading-fallback">
               <ReadingMode copy={copy} />
             </noscript>
-            <PanelSurface
-              hash={panelHash}
-              title={panelTone === "about" ? copy.headline : copy.labels[panelTone]}
-              tone={panelTone}
-              close={copy.scene.close}
-              languageLinks={<LocaleLinks locale={locale} suffix={suffix} label={copy.language} />}
-              originRef={panelOrigin}
-              onDismiss={dismissPanel}
-            >
-              {panelHash && (panelTone === "experience" ? (
-                <ExperienceDetails copy={copy} inDialog />
-              ) : panelTone === "contact" ? (
-                <><p className="chapter-project-copy">{copy.contactIntro}</p><ContactLinks variant="booth" /></>
-              ) : <AboutDetails copy={copy} />)}
-            </PanelSurface>
+            {panelHash && (
+              <PanelSurface
+                hash={panelHash}
+                title={panelTone === "about" ? copy.headline : copy.labels[panelTone]}
+                tone={panelTone}
+                close={copy.scene.close}
+                languageLinks={<LocaleLinks locale={locale} suffix={suffix} label={copy.language} />}
+                originRef={panelOrigin}
+                onClose={dismissPanel}
+              >
+                {panelTone === "experience" ? (
+                  <ExperienceDetails copy={copy} inDialog />
+                ) : panelTone === "contact" ? (
+                  <>
+                    <p className="chapter-project-copy">{copy.contactIntro}</p>
+                    <ContactLinks variant="booth" />
+                  </>
+                ) : (
+                  <AboutDetails copy={copy} />
+                )}
+              </PanelSurface>
+            )}
           </>
         )}
       </main>

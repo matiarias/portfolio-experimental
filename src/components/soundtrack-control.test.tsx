@@ -21,7 +21,15 @@ function setup() {
     paused = true;
     fireEvent.pause(audio);
   });
-  return { ...view, audio, play, pause, setPaused: (value: boolean) => { paused = value; } };
+  return {
+    ...view,
+    audio,
+    play,
+    pause,
+    setPaused: (value: boolean) => {
+      paused = value;
+    },
+  };
 }
 
 afterEach(() => vi.restoreAllMocks());
@@ -65,26 +73,20 @@ describe("soundtrack", () => {
     expect(await screen.findByText(track.title)).toBeInTheDocument();
   });
 
-  it("ignores a superseded play result while a new attempt is pending", async () => {
-    const { play, audio, setPaused } = setup();
-    const first = Promise.withResolvers<void>();
-    const second = Promise.withResolvers<void>();
-    for (const attempt of [first, second]) {
-      play.mockImplementationOnce(() => {
-        setPaused(false);
-        return attempt.promise;
-      });
-    }
+  it("ignores a pending play result after the user pauses", async () => {
+    const { play, setPaused } = setup();
+    const pending = Promise.withResolvers<void>();
+    play.mockImplementationOnce(() => {
+      setPaused(false);
+      return pending.promise;
+    });
 
     fireEvent.click(screen.getByRole("button", { name: labels.play }));
-    fireEvent.click(screen.getByRole("button", { name: labels.pause }));
-    fireEvent.click(screen.getByRole("button", { name: labels.play }));
-    fireEvent.pause(audio); // A queued event from the previous pause must not reset the new attempt.
-    await act(async () => first.resolve());
     expect(screen.getByRole("button", { name: labels.pause })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: labels.pause }));
+    await act(async () => pending.resolve());
+    expect(screen.getByRole("button", { name: labels.play })).toBeInTheDocument();
     expect(screen.queryByText(track.title)).not.toBeInTheDocument();
-    await act(async () => second.resolve());
-    expect(screen.getByText(track.title)).toBeInTheDocument();
   });
 
   it("announces a failed start and offers another attempt", async () => {

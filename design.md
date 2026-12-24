@@ -7,15 +7,143 @@ en el idioma de cada ruta. El script de captura oculta los controles solo
 durante la captura. Revisá cada propuesta estética de UI Taste con el
 propietario antes de implementarla.
 
-Para la próxima iteración, partir de la interacción de `main` y probar en
-Chrome de iPhone 15 las tres fachadas. Revisar el contorno de Cerrar y el
-foco en los enlaces al volver a desplazarse. Comprobar que cada diálogo
-abra al primer toque y pueda cerrarse al menos tres veces seguidas. Estos
-dos últimos problemas se observaron en la preview de `c36effb`.
+Los dos problemas observados en móvil en la preview de `c36effb` —el contorno
+de foco en Cerrar y los enlaces, y los botones que dejaban de responder tras
+abrir y cerrar un modal varias veces— quedaron corregidos en la rama
+`fix/mobile-focus`. La prueba en un iPhone 15 físico (Chrome y Safari) mostró
+que un botón `<button>` sin atributos extra y un modal simple de capa funcionan
+más de 20 veces seguidas, mientras los carteles y el botón de audio del sitio
+seguían bloqueándose. La solución fue aligerar los controles y el ciclo de los
+paneles. El detalle, la causa raíz y la verificación están en
+[Corrección móvil de foco y paneles](#corrección-móvil-de-foco-y-paneles).
+La versión simplificada quedó confirmada en el iPhone 15 físico del usuario:
+todos los botones responden sin reproducir el bloqueo. Quedan pendientes un
+Android físico y los lectores de pantalla.
 
-Evaluar por separado que los botones se vean desde que cada fachada entra
-en pantalla, sin aparición repentina. Revisar la disponibilidad para toque
-y teclado de los controles que todavía están fuera de la vista.
+Para la próxima iteración, evaluar por separado que los botones se vean desde
+que cada fachada entra en pantalla, sin aparición repentina, y revisar la
+disponibilidad para toque y teclado de los controles que todavía están fuera de
+la vista.
+
+## Corrección móvil de foco y paneles
+
+- **Foco pintado, no foco real.** El anillo amarillo se pintaba en botones y
+  enlaces después de un toque porque el navegador conservaba `:focus-visible`
+  sobre el control enfocado por el modal o el HUD. El foco real no se quita ni
+  se difiere. [`use-input-modality.ts`](src/lib/use-input-modality.ts) escucha
+  `pointerdown`, `touchstart` y `keydown` en captura y escribe
+  `data-input-modality` en `<html>` después de hidratar, sin cambiar el HTML del
+  servidor; las teclas modificadoras solas no cambian la modalidad
+  ([`input-modality.ts`](src/lib/input-modality.ts)). En
+  [`globals.css`](src/app/globals.css), `html[data-input-modality="pointer"] :focus-visible`
+  suprime solo el `outline`; con teclado el anillo visible se conserva. Los
+  selectores que mezclaban `:hover` y `:focus-visible` se separaron para que el
+  puntero no active estilos de foco.
+- **Diagnóstico y causa raíz.** El fallo no fue un bloqueo global de iOS ni un
+  único atributo ARIA aislado: en el mismo iPhone, el botón mínimo de prueba y
+  una página cruda completaron más de 15–20 ciclos seguidos, mientras los
+  controles del sitio fallaban de forma intermitente. La evidencia apunta a
+  tres mecanismos que se sumaban alrededor del botón:
+  1. **Geometría que deshabilitaba el cartel.** `SceneHotspots` observaba los
+     botones con `IntersectionObserver` y un umbral `0.999`; al no alcanzarlo
+     escribía `disabled`, `aria-hidden` y `tabindex`, y el CSS aplicaba
+     `pointer-events: none`. Con transforms del scroll, bordes subpíxel o
+     callbacks atrasados, un cartel visible podía quedar realmente inerte o
+     fuera del orden de foco. El umbral estricto y el `disabled` derivado de
+     geometría eran la causa directa de que un cartel dejara de recibir toques
+     mientras un `<button>` plano funcionaba.
+  2. **Carrera de historial y sesión del panel.** El cierre usaba `<dialog>`
+     nativo, `history.back()` asíncrono, cola de reapertura y un watchdog de
+     700 ms; `openPanel` además adelantaba foco y sincronizaba el hash a mano.
+     Un toque durante el cierre podía quedar encolado o ignorado, y el `click`
+     sintético tardío de iOS podía caer en el escenario o en un diálogo que
+     todavía se estaba cerrando. Esa carrera explica el bloqueo percibido tras
+     abrir y cerrar el mismo panel varias veces.
+  3. **Carrera de audio.** `SoundtrackControl` encadenaba `attemptRef`,
+     `requested`, `playing`, `failed`, `onPlaying`, `onPause` y `onError`. Al
+     tocar play/pausa rápido, una promesa de `play()` resuelta o rechazada
+     (`AbortError`) fuera de orden dejaba el ícono y el estado desincronizados;
+     el siguiente toque parecía no responder aunque el botón siguiera montado.
+     Los atributos extra (`aria-haspopup`, `aria-label` duplicado, `aria-hidden`
+     en un control enfocable) y `useFacadeTapRecovery.ts` con listeners táctiles
+     agravaban la complejidad y abrían más caminos de eventos, pero `aria-label` o
+     `aria-haspopup` por sí solos no bloquean un botón. La lección es que la sobrecarga venía de acoplar cada botón a
+     observadores, máquinas de estado, historial y listeners de gestos; la
+     solución fue quitar esos acoplamientos, no agregar más recuperaciones.
+- **Botones mínimos.** La prueba en iPhone 15 físico confirmó que un `<button>`
+  con solo `type="button"` y `onClick` funciona decenas de veces seguidas,
+  mientras los carteles sobrecargados seguían fallando. Ahora cada cartel es un
+  botón plano que solo existe mientras su fachada está activa:
+  [`scene-actions.tsx`](src/components/scene/scene-actions.tsx) ya no usa
+  `IntersectionObserver`, no escribe `aria-hidden`/`tabindex`/`disabled` ni
+  `pointer-events` sobre los botones, y [`storefronts.tsx`](src/components/scene/storefronts.tsx)
+  los renderiza directamente sobre la fachada. El nombre accesible sale del
+  texto visible y el ícono decorativo queda con `aria-hidden`. El resto de los
+  controles siguen el mismo criterio: Cerrar es un botón con `type="button"` y
+  `onClick`; el gato conserva solo `aria-label` y `onClick`; el modo lectura
+  conserva `aria-pressed`, `aria-label` (necesario en móvil, donde se oculta el
+  texto), `disabled` con movimiento reducido y `onClick`; el audio conserva
+  `aria-label`, `data-playing`, `onClick` y el `<audio>` con `preload="none"`. Se eliminaron `use-facade-tap-recovery.ts` y
+  los listeners globales de recuperación de toques. La regla
+  `local/simple-buttons` de [`eslint.config.mjs`](eslint.config.mjs) rechaza
+  `disabled`, `aria-hidden`, `tabIndex` y eventos de gesto en `<button>`; la
+  única excepción es el botón de modo lectura con movimiento reducido, que
+  lleva su justificación inline.
+- **Modal simple y estado derivado del hash.** Los paneles dejaron de usar
+  `<dialog>` nativo y la máquina de sesión (`panel-session.ts` ya no existe).
+  Hoy [`panel-surface.tsx`](src/components/panels/panel-surface.tsx) es una capa
+  `position: fixed` con `role="dialog"`, `aria-modal`, `aria-labelledby`, foco
+  inicial en el logro enlazado o en Cerrar, Escape, Tab contenido dentro del
+  panel y foco devuelto al cartel o al enlace del HUD al cerrar. Su existencia y
+  su contenido dependen solo de `panelHash`, derivado del hash de la URL:
+  abrir hace `pushState` del detalle; cerrar reemplaza el hash por la parada
+  canónica (`panelStopHash`) y avisa a `useHash`; Back/Forward abren y cierran
+  solos. No hay `history.back()` pendiente, cola de reapertura, watchdog ni
+  contador de revisiones. [`app-history.ts`](src/lib/app-history.ts) sigue
+  escribiendo con los métodos nativos de `History` para preservar `__NA` y el
+  árbol interno de Next y evitar recargas o restores asíncronos que pisen la
+  URL.
+- **Toques y audio.** El botón de música reproduce o pausa sin seguimiento de
+  intentos: asigna `src` y llama `play()` dentro del gesto, refleja el estado en
+  `playing`/`paused`, ignora `AbortError` al pausar rápido y pausa el audio al
+  desmontarse (modo lectura o salida de la escena). El temporizador de
+  diagnóstico y las sondas de prueba (`?debug=1`, `probe.html`) se retiraron al
+  confirmar la causa.
+- **Verificación.** `npm run lint`, `npm run typecheck`, `npm test` (Vitest: 9
+  archivos, 38 tests), `npm run build` y `npm run test:e2e` (45/45 en Chromium,
+  Firefox y WebKit, 2,4 min con `CI=1`) pasan. [`panels.spec.ts`](e2e/panels.spec.ts)
+  cubre foco de teclado y de puntero, modalidad de entrada, deep links de About,
+  Contacto y Experiencia, Back/Forward, reapertura en el mismo task y ciclos
+  táctiles repetidos de cinco aperturas en Experiencia, About y Contacto. Un
+  stress local en Chromium y WebKit móviles repitió 25 aperturas/cierres por
+  toque y 10 ciclos de play/pausa sin errores. La prueba manual en el iPhone 15
+  físico confirmó que todos los botones responden sin reproducir el bloqueo;
+  quedan pendientes un Android físico y los lectores de pantalla.
+- **Salvaguardas para futuras iteraciones.**
+  - No quitar el foco real con `blur()`, `preventDefault()` ni moviéndolo a
+    `body` para ocultar el anillo. La única fuente de verdad del pintado es
+    `html[data-input-modality]`; con `pointer` el `outline` no se pinta y con
+    `keyboard` sigue visible.
+  - No volver a combinar `:hover`/`:active` con `:focus-visible` dentro de
+    `:is()`. Los estilos de interacción táctil deben quedar separados de los de
+    foco por teclado.
+  - Mantener los botones planos: sin `disabled`, `aria-hidden`, `tabindex`,
+    `pointer-events`, listeners de gesto ni observadores de geometría que puedan
+    dejarlos inertes o fuera del foco. Si una fachada no está activa, su botón no
+    se monta. La regla `local/simple-buttons` lo verifica en `npm run lint`; si
+    bloquea un control nuevo, simplificá el control o justificá la excepción con
+    una condición semántica real.
+  - No volver a `window.history.pushState`/`replaceState` directamente: hacerlo
+    atraviesa el parche de Next y puede disparar un restore asíncrono que pise
+    la URL. Usar [`app-history.ts`](src/lib/app-history.ts) para conservar
+    `__NA` y `__PRIVATE_NEXTJS_INTERNALS_TREE`.
+  - No reintroducir `<dialog>` nativo, `history.back()` asíncrono, colas de
+    reapertura ni watchdogs en el ciclo de los paneles. La fuente de verdad es
+    el hash y el cierre se resuelve con `replaceState` síncrono.
+  - Ante cualquier cambio en paneles, foco, historial o audio, correr `npm test`,
+    `npx playwright test e2e/panels.spec.ts e2e/soundtrack.spec.ts` en los tres
+    motores y la suite completa antes de publicar. Repetir además la prueba
+    manual de la sección siguiente en un teléfono físico.
 
 ## Dirección visual
 
@@ -84,9 +212,17 @@ Cada fachada es una sección del portfolio. El gato es el indicador de progreso.
   El job de verificación usa la imagen oficial de Playwright para evitar
   descargar librerías de navegador con `apt` en cada corrida. Tiene un
   límite de 10 min; la ejecución de Playwright, de 4 min.
+- **Corrección móvil de foco y paneles — verificada en local sobre `fix/mobile-focus`.**
+  El foco real se conserva y el anillo solo se pinta con teclado; los modales se
+  abren y cierran repetidamente sin carreras de historial. Detalle en
+  [Corrección móvil de foco y paneles](#corrección-móvil-de-foco-y-paneles).
+  Pasaron lint, tipos, 38 tests de Vitest, build y 45 E2E en los tres motores.
+  Queda confirmarlo en el iPhone 15 físico y en lectores de pantalla.
 - **Revisión final.** Las pruebas en iOS y Android físicos, la medición de
   60 fps en un Android de gama media y los recorridos con VoiceOver y NVDA
-  siguen pendientes. Los pasos para registrarlos están en la
+  siguen pendientes. También queda confirmar en hardware el anillo táctil
+  suprimido y los ciclos repetidos de apertura y cierre. Los pasos para
+  registrarlos están en la
   [guía de revisión manual](#revisión-manual-antes-de-vercel).
   No hay un teléfono físico disponible en la sesión de revisión, ni un
   entorno con VoiceOver o NVDA activo.
@@ -122,6 +258,14 @@ Cada fachada es una sección del portfolio. El gato es el indicador de progreso.
   `npm run start -- --hostname 0.0.0.0 --port 3100`. Abrí `/es` y `/en` en
   la IP local de la computadora desde la misma red. Recorré las cuatro
   paradas en Safari de iOS y Chrome de Android, en vertical y horizontal.
+  En cada fachada, tocá el cartel y abrí/cerrá el modal al menos cinco veces
+  seguidas; comprobá que el botón Cerrar y el cartel sigan respondiendo, que
+  la URL vuelva a `#about`, `#experience` o `#contact`, y que después de un
+  toque no aparezca el contorno amarillo en Cerrar, carteles ni enlaces del
+  HUD. Cerrá también `/es#experience/details`, `/en#about/details` y
+  `/en#experience/1-1` y verificá que el hash se normalice sin recargar la
+  página. Con teclado (o un teclado Bluetooth), confirmá que el anillo de foco
+  vuelve a aparecer y que Escape devuelve el foco al cartel de origen.
 - Con VoiceOver en Safari y con NVDA en Windows (Firefox o Chrome), probá
   «Saltar al contenido», el anuncio y la devolución de foco de cada diálogo,
   los encabezados en lectura y el cambio de idioma desde un logro. Comprobá
@@ -182,8 +326,7 @@ Nunca hacer merge a `main` sin un pedido explícito del usuario.
   No hay descarga ni reproducción antes de pulsarlo. Sigue al abrir diálogos
   o cambiar de pestaña, sujeto al navegador. Se detiene al pulsar Pausa o al
   salir de la escena, incluido el modo lectura, y no se reanuda sola.
-  El ícono y el título siguen la reproducción real: un intento de `play()`
-  reemplazado por un toque posterior no puede confirmar el estado.
+  El ícono y el título siguen el estado real del elemento de audio.
 - El gato queda anclado al 38% del ancho de pantalla. La calle se mueve debajo de él.
 - La entrada se compone con margen fluido y se queda en `x = 0` durante toda
   la primera pausa: no se recentra al arrancar GSAP. El perfil móvil entra
@@ -274,10 +417,10 @@ tarjetas de Contacto y el modal de Experiencia mantiene su cian.
   bigotes que acompañan el giro de la cabeza. Los del lado lejano son más
   tenues para mantener el perfil.
 
-- Paneles con `<dialog>` nativo y expansión con GSAP desde la geometría del
-  disparador, sin cargar Flip. Sin disparador visible, se usa una entrada
-  breve por escala y opacidad. La entrada se acota a 400 ms de tiempo real:
-  si el hilo principal se frena, el panel termina de entrar en lugar de
+- Panel como capa fija con `role="dialog"` y expansión con GSAP desde la
+  geometría del disparador, sin cargar Flip. Sin disparador visible, se usa una
+  entrada breve por escala y opacidad. La entrada se acota a 400 ms de tiempo
+  real: si el hilo principal se frena, el panel termina de entrar en lugar de
   arrastrarse por el _lag smoothing_ de GSAP.
 - Los paneles se mantienen centrados. Si el contenido no cabe, solo se
   desplaza su cuerpo; los controles de idioma y cierre quedan a la vista.
@@ -318,6 +461,17 @@ placas retroiluminadas de la cabina; en lectura mantienen su formato de tarjetas
 - Escape o el botón Cerrar cierran los paneles. Se restaura el foco al
   disparador después de actualizar el historial; sin disparador, al enlace de
   la parada en el HUD.
+- El foco real permanece en el control activo también tras un toque o clic. El
+  CSS usa `html[data-input-modality="pointer"]` para no pintar el anillo en esa
+  modalidad y lo mantiene visible con teclado; no se usa `blur()` ni se elimina
+  el foco para ocultarlo.
+- El panel abierto se deriva del hash: abrir agrega el detalle al historial y
+  cerrar reemplaza el hash por la parada canónica con `replaceState`, sin
+  máquina de sesión, `history.back()` ni watchdog. La capa `role="dialog"`
+  mantiene el foco inicial en el logro enlazado o en Cerrar, atrapa Tab y
+  devuelve el foco al cartel de origen o al enlace del HUD. Los carteles son
+  botones planos que solo se montan cuando su fachada está activa, sin
+  observadores de geometría ni recuperación de toques.
 
 ## Referencias
 

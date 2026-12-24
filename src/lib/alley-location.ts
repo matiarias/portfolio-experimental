@@ -20,3 +20,8 @@ export function panelFromLocation(hash: string): PanelHash | null {
   const project = projectById("en", hash.slice(prefix.length));
   return project ? projectHash(project.id) : null;
 }
+
+export function panelStopHash(hash: PanelHash): string {
+  const stop = stopFromHash(hash);
+  return stop ? `#${stop}` : hash;
+}

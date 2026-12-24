@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { panelFromLocation, projectHash, stopFromHash } from "./alley-location";
+import { panelFromLocation, panelStopHash, projectHash, stopFromHash } from "./alley-location";
 
 describe("alley fragments", () => {
   it("keeps the original chapter hashes as stops, not panels", () => {
@@ -25,5 +25,12 @@ describe("alley fragments", () => {
       expect(stopFromHash(hash)).toBe("experience");
       expect(panelFromLocation(hash)).toBeNull();
     }
+  });
+
+  it("resolves the canonical stop for every panel hash", () => {
+    expect(panelStopHash("#about/details")).toBe("#about");
+    expect(panelStopHash("#contact/details")).toBe("#contact");
+    expect(panelStopHash("#experience/details")).toBe("#experience");
+    expect(panelStopHash("#experience/1-1")).toBe("#experience");
   });
 });

@@ -24,7 +24,10 @@ sin animación y una versión que funciona sin JavaScript.
 
 Desplazate verticalmente o elegí un capítulo en la barra. Paris cruza las fachadas
 y el neón señala dónde estás. Tocá un cartel o activalo con Enter. Con teclado,
-Escape cierra el diálogo y devuelve el foco al control de origen.
+Escape cierra el diálogo y devuelve el foco al control de origen. Tras un toque
+o clic, el foco real se conserva sin pintar el anillo; con teclado el anillo
+sigue visible. Los modales pueden abrirse y cerrarse muchas veces seguidas, y
+los enlaces directos como `#experience/details` se normalizan al cerrarlos.
 
 | Capítulo    | Español                                                                      | English                                                                     |
 | ----------- | ---------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
@@ -68,6 +71,13 @@ lectura se detiene y necesita otro gesto para volver a sonar.
 El escenario permanece fijo con CSS sticky. ScrollTrigger mide el progreso y
 un único motor mueve las bandas. El mismo ticker de GSAP anima a Paris. Al
 ocultar la pestaña se pausa la escena sin interrumpir el audio iniciado por el visitante.
+El panel abierto y el historial ([`alley-location.ts`](src/lib/alley-location.ts)
+y [`app-history.ts`](src/lib/app-history.ts)) se derivan del hash de la URL sin
+máquinas de sesión; la modalidad de entrada que decide si se pinta el anillo de
+foco vive en [`use-input-modality.ts`](src/lib/use-input-modality.ts). Los
+carteles son botones planos que solo se montan mientras su fachada está activa.
+La regla `local/simple-buttons` de ESLint bloquea atributos y eventos que puedan
+dejar un botón inerte.
 
 ## Colaboración
 
@@ -92,7 +102,7 @@ npx playwright install chromium firefox webkit
 npm run test:e2e
 ```
 
-Playwright ejecuta 27 pruebas sobre el build de producción en el puerto 3100.
+Playwright ejecuta 45 pruebas sobre el build de producción en el puerto 3100.
 Instalá los navegadores una vez por versión de Playwright.
 Volvé a compilar si cambió el código o usá `PLAYWRIGHT_BASE_URL` para probar
 una preview. Para Lighthouse, dispositivos físicos y lectores de pantalla,

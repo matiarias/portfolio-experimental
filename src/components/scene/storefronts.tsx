@@ -1,5 +1,5 @@
-import type { CSSProperties } from "react";
 import { FiArrowUpRight } from "react-icons/fi";
+import type { CSSProperties } from "react";
 import { dictionaries, name, role, type Locale } from "@/content/portfolio";
 import { stops, type StopId } from "@/content/scene";
 import Entrance from "./facades/entrance";
@@ -7,7 +7,7 @@ import PhoneBooth from "./facades/phone-booth";
 import Ramen from "./facades/ramen";
 import Tower from "./facades/tower";
 import NeonSign from "./neon-sign";
-import { SceneButton, SceneHotspots } from "./scene-actions";
+import { SceneButton } from "./scene-actions";
 
 const facades = {
   entrance: Entrance,
@@ -20,11 +20,10 @@ function Hotspots({ stop, locale }: { stop: Exclude<StopId, "entrance">; locale:
   const copy = dictionaries[locale].scene;
   const label = { about: copy.aboutAction, experience: copy.experienceAction, contact: copy.contactAction }[stop];
   return (
-    <SceneHotspots stop={stop}>
-      <SceneButton hash={`#${stop}/details`} label={label} className="facade-plaque">
-        {label}<FiArrowUpRight aria-hidden="true" />
-      </SceneButton>
-    </SceneHotspots>
+    <SceneButton stop={stop} hash={`#${stop}/details`} className="facade-plaque">
+      {label}
+      <FiArrowUpRight aria-hidden="true" />
+    </SceneButton>
   );
 }
 
@@ -51,7 +50,13 @@ export default function Storefronts({ locale }: { locale: Locale }) {
           </div>
         </div>
         <div className="storefront-building">
-          <svg className="storefront-art" viewBox="0 0 800 400" preserveAspectRatio="none" focusable="false" aria-hidden="true">
+          <svg
+            className="storefront-art"
+            viewBox="0 0 800 400"
+            preserveAspectRatio="none"
+            focusable="false"
+            aria-hidden="true"
+          >
             <Facade />
           </svg>
           {stop.id !== "entrance" && <Hotspots stop={stop.id} locale={locale} />}

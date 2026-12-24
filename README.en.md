@@ -21,7 +21,11 @@ without JavaScript.
 
 Scroll vertically or pick a chapter in the navigation bar. The neon follows
 Paris as she passes each storefront. Tap a sign or press Enter to open it.
-When using the keyboard, Escape returns focus to the control that opened the dialog.
+When using the keyboard, Escape returns focus to the control that opened the
+dialog. After a tap or click, the real focus stays on the control without
+painting a ring; with the keyboard the ring remains visible. Dialogs can be
+opened and closed repeatedly, and direct links such as `#experience/details`
+normalize to the chapter when closed.
 
 | Chapter    | Español                                                                      | English                                                                     |
 | ---------- | ---------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
@@ -63,6 +67,13 @@ Open [localhost:3000/en](http://localhost:3000/en). The root redirects to
 CSS sticky positioning holds the stage in place. ScrollTrigger measures progress.
 One engine moves the layers and the same GSAP ticker animates Paris. Hidden tabs
 pause the scene independently of playback.
+The open panel and history ([`alley-location.ts`](src/lib/alley-location.ts)
+and [`app-history.ts`](src/lib/app-history.ts)) derive from the URL hash without
+session machines; the input modality that decides whether to paint the focus
+ring lives in [`use-input-modality.ts`](src/lib/use-input-modality.ts).
+Signs are plain buttons mounted only while their facade is active.
+The `local/simple-buttons` ESLint rule blocks attributes and events that could
+leave a button inert.
 
 ## Contributing
 
@@ -88,7 +99,8 @@ npx playwright install chromium firefox webkit
 npm run test:e2e
 ```
 
-Install the browsers once per Playwright version. Rebuild after source changes.
+Playwright runs 45 tests on the production build on port 3100. Install the
+browsers once per Playwright version. Rebuild after source changes.
 Set `PLAYWRIGHT_BASE_URL` to test a preview. See the [manual review guide](design.md#revisión-manual-antes-de-vercel)
 for assistive technology, real devices and the median of three mobile Lighthouse runs.
 
